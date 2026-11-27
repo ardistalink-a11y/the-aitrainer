@@ -12,6 +12,7 @@ const ALT = [...COUNTRIES]
   .map((c) => c.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
   .join('|');
 const COUNTRY_RE = new RegExp(`(?<![A-Za-z])(${ALT})(?![A-Za-z])`, 'g');
+const PAY_HINT_RE = /\b(paid|pay|\$|€|£|usd|eur|gbp|per\s+(?:hour|hr|word|task|project|minute|month))\b|[$€£]/i;
 
 function parsePage(html) {
   const $ = cheerio.load(html);
@@ -22,7 +23,6 @@ function parsePage(html) {
     const title = clean($(a).text());
     if (!title) return;
 
-    // naik dari judul sampai pembungkus kartu (yang hanya berisi satu judul)
     let card = $(a).closest('h3');
     for (let i = 0; i < 5; i++) {
       const parent = card.parent();
@@ -37,11 +37,12 @@ function parsePage(html) {
     if (ti < 0) ti = 0;
 
     const labels = [...new Set(parts.slice(0, ti))];
-    const after = parts.slice(ti + 2); // lewati judul dan deskripsi
+    const after = parts.slice(ti + 2);
     const ai = after.lastIndexOf('Apply');
-    const pay = ai > 0 ? after[ai - 1] : null;
+    const rawPay = ai > 0 ? after[ai - 1] : null;
+    const pay = rawPay && PAY_HINT_RE.test(rawPay) ? rawPay : null;
     const found = [...new Set([...after.join(' ').matchAll(COUNTRY_RE)].map((m) => m[1]))];
-    const loc = found.join(', ') || null;
+    const loc = found.join(' / ') || null;
 
     items.push({
       project_name: title,
@@ -49,6 +50,7 @@ function parsePage(html) {
       pay,
       country: loc,
       raw_location: loc,
+      work_mode: found.includes('Remote') ? 'Remote' : null,
       source_url: new URL(href, START).href,
     });
   });
@@ -72,5 +74,5 @@ for (let n = 1; url && n <= MAX_PAGES; n++) {
 
 if (all.size === 0) throw new Error('OneForma: tidak ada proyek terbaca (halaman berubah atau diblokir)');
 const list = [...all.values()];
-console.log('OneForma contoh:', JSON.stringify(list[0]).slice(0, 600));
+console.log('OneForma contoh:', JSON.stringify(list[0]).slice(0, 400));
 await savePlatform('OneForma', list);

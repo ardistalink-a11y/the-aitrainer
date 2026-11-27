@@ -21,8 +21,11 @@ jobs:
         with:
           node-version: 22
       - run: npm install
-      - name: Lever (Welo, Appen, RWS, TSMG)
+      - name: Lever (Welo, RWS, TSMG)
         run: node lever.mjs
+      - name: Greenhouse (Appen, Meridial)
+        if: always()
+        run: node greenhouse.mjs
       - name: Ashby (Lilt)
         if: always()
         run: node ashby.mjs
@@ -32,19 +35,27 @@ jobs:
       - name: OneForma
         if: always()
         run: node oneforma.mjs
+      - name: Public job feeds (iMerit, micro1, REX, SME Careers, CACTUS)
+        if: always()
+        run: node public-feeds.mjs
       - name: Install browser
         if: always()
         run: npx playwright install --with-deps chromium
-      - name: Public job feeds (Micro1, REX, SME Careers, CACTUS)
-        if: always()
-        run: node public-feeds.mjs
-      - name: Additional platforms (Meridial, iMerit, Alignerr, Productive Playhouse)
+      - name: Additional platforms (Alignerr, Productive Playhouse)
         if: always()
         run: node additional-platforms.mjs
       - name: Outlier
         if: always()
         run: node outlier.mjs
-      - name: Backfill country codes
+      - name: Backfill country codes & Indonesia status
         if: always()
         continue-on-error: true
         run: node backfill-countries.mjs
+      - name: Send daily new-project email digests
+        if: always()
+        continue-on-error: true
+        env:
+          RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+          EMAIL_FROM: ${{ secrets.EMAIL_FROM }}
+          SITE_URL: ${{ secrets.SITE_URL }}
+        run: node notify-new-projects.mjs

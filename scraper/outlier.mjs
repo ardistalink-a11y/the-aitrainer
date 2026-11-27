@@ -1,5 +1,5 @@
 import { chromium } from 'playwright';
-import { savePlatform } from './common.mjs';
+import { clean, savePlatform } from './common.mjs';
 
 const PAGE = 'https://app.outlier.ai/opportunities';
 const PLATFORM = 'Outlier';
@@ -8,10 +8,10 @@ const text = (v) => {
   if (v == null) return null;
   if (Array.isArray(v)) {
     const a = v.map(text).filter(Boolean);
-    return a.length ? a.join(', ') : null;
+    return a.length ? a.join(' / ') : null;
   }
   if (typeof v === 'object') return text(v.name ?? v.title ?? v.label);
-  const s = String(v).trim();
+  const s = clean(v);
   return s || null;
 };
 const pick = (o, keys) => {
@@ -56,18 +56,21 @@ if (!list) {
   throw new Error('Data proyek tidak tertangkap (halaman berubah atau diblokir)');
 }
 
-console.log('Contoh item:', JSON.stringify(list[0]).slice(0, 800));
+console.log('Contoh item:', JSON.stringify(list[0]).slice(0, 500));
 
 const items = [];
 for (const j of list) {
   const name = pick(j, ['title', 'name', 'jobName', 'job_title']);
   if (!name) continue;
   const id = pick(j, ['id', '_id', 'slug', 'jobId', 'uuid']);
+  const loc = pick(j, ['countries', 'locations', 'location', 'country']);
   items.push({
     project_name: name,
     task_type: pick(j, ['category', 'type', 'domain', 'jobType']),
     language: pick(j, ['language', 'languages']),
-    country: pick(j, ['countries', 'locations', 'location', 'country']),
+    country: loc,
+    raw_location: loc,
+    work_mode: /\bremote\b/i.test(loc || '') ? 'Remote' : null,
     pay: pick(j, ['pay', 'payRate', 'payRange', 'compensation', 'rate']),
     source_url: `${PAGE}#${id ?? encodeURIComponent(name)}`,
   });

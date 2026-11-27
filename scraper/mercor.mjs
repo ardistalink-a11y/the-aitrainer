@@ -1,55 +1,185 @@
-// Mercor: halaman daftar proyek sudah berisi link di HTML.
+// Mercor: ambil daftar lengkap dari __NEXT_DATA__ di /explore (berisi ratusan listing + eligibility per negara).
 import * as cheerio from 'cheerio';
-import { getHtml, textParts, clean, sleep, savePlatform } from './common.mjs';
+import countries from 'i18n-iso-countries';
+import {
+  ALL_COUNTRY_CODES,
+  clean,
+  extractCountryCodes,
+  formatPayRange,
+  getHtml,
+  savePlatform,
+  textParts,
+} from './common.mjs';
 
 const BASE = 'https://work.mercor.com';
-const MAX_PAGES = 30;
+const US_RE = /\b(US|U\.S\.|USA|United States)\b/;
 const PAY_RE = /\$[\d,.]+(?:\s*-\s*\$?[\d,.]+)?\s*\/\s*[A-Za-z]+/;
 
-function readPage(html) {
-  const $ = cheerio.load(html);
+function toIso2List(arr) {
+  if (!Array.isArray(arr)) return [];
   const out = [];
+  for (const code of arr) {
+    const upper = String(code || '').trim().toUpperCase();
+    if (/^[A-Z]{2}$/.test(upper)) {
+      out.push(upper);
+    } else if (/^[A-Z]{3}$/.test(upper)) {
+      const iso2 = countries.alpha3ToAlpha2(upper);
+      if (iso2) out.push(iso2);
+    }
+  }
+  return [...new Set(out)].sort();
+}
+
+function resolveMercorGeo(listing) {
+  const eligible = [
+    ...new Set([
+      ...toIso2List(listing.eligibleLocation),
+      ...toIso2List(listing.eligibleResidenceLocation),
+    ]),
+  ].sort();
+  const ineligible = new Set([
+    ...toIso2List(listing.ineligibleLocation),
+    ...toIso2List(listing.ineligibleResidenceLocation),
+  ]);
+  const isRemote = String(listing.workArrangement || '').toLowerCase() === 'remote' || /\bremote\b/i.test(listing.location || '');
+  const locText = clean(listing.location);
+
+  if (eligible.length > 0) {
+    const names = eligible.map((c) => countries.getName(c, 'en')).filter(Boolean);
+    const display = locText && locText.toLowerCase() !== 'remote'
+      ? locText
+      : names.length <= 5
+        ? names.join(' / ')
+        : `${names.slice(0, 4).join(' / ')} +${names.length - 4} countries`;
+    return {
+      country_codes: eligible,
+      raw_location: isRemote && !/\bremote\b/i.test(display) ? `${display} (Remote)` : display,
+      indonesia_status: eligible.includes('ID') ? 'indonesia' : 'excluded',
+    };
+  }
+
+  if (ineligible.size > 0) {
+    const allowed = ALL_COUNTRY_CODES.filter((c) => !ineligible.has(c));
+    const names = allowed.map((c) => countries.getName(c, 'en')).filter(Boolean);
+    let display;
+    if (allowed.length <= 5 && names.length) {
+      display = isRemote ? `${names.join(' / ')} (Remote)` : names.join(' / ');
+    } else if (allowed.length >= 180) {
+      display = isRemote ? 'Worldwide (Remote)' : 'Worldwide';
+    } else {
+      display = locText || (isRemote ? 'Remote (Selected countries)' : 'Selected countries');
+    }
+    return {
+      country_codes: allowed,
+      raw_location: display,
+      indonesia_status: allowed.includes('ID') ? (allowed.length >= 180 ? 'worldwide' : 'indonesia') : 'excluded',
+    };
+  }
+
+  if (US_RE.test(listing.title || '') || US_RE.test(locText)) {
+    return {
+      country_codes: ['US'],
+      raw_location: isRemote ? 'United States (Remote)' : 'United States',
+      indonesia_status: 'excluded',
+    };
+  }
+
+  const parsedCodes = extractCountryCodes(locText);
+  if (parsedCodes.length > 0 && parsedCodes.length < 200) {
+    return {
+      country_codes: parsedCodes,
+      raw_location: locText,
+      indonesia_status: parsedCodes.includes('ID') ? 'indonesia' : 'excluded',
+    };
+  }
+
+  return {
+    country_codes: [...ALL_COUNTRY_CODES],
+    raw_location: isRemote ? 'Worldwide (Remote)' : (locText || 'Worldwide'),
+    indonesia_status: 'worldwide',
+  };
+}
+
+function parseFromNextData(html) {
+  const match = html.match(/<script id="__NEXT_DATA__"[^>]*>([\s\S]*?)<\/script>/);
+  if (!match) return null;
+  const data = JSON.parse(match[1]);
+  const queries = data?.props?.pageProps?.dehydratedState?.queries || [];
+  const listingQuery = queries.find((q) => Array.isArray(q?.state?.data?.listings));
+  if (!listingQuery) return null;
+
+  const listings = listingQuery.state.data.listings;
+  const items = [];
+  for (const l of listings) {
+    if (!l?.listingId || !l?.title) continue;
+    if (l.deletedAt || l.disableApplications || l.isPrivate) continue;
+    if (l.status && l.status !== 'active') continue;
+
+    const geo = resolveMercorGeo(l);
+    const pay = formatPayRange({
+      min: l.rateMin ?? l.hourlyPayRate,
+      max: l.rateMax ?? l.hourlyPayRate,
+      currency: 'USD',
+      unit: l.payRateFrequency || l.commitment || 'hr',
+    });
+    const workMode = l.workArrangement
+      ? l.workArrangement.charAt(0).toUpperCase() + l.workArrangement.slice(1).toLowerCase()
+      : 'Remote';
+
+    items.push({
+      project_name: clean(l.title),
+      task_type: clean(l.listingDomain) || null,
+      pay,
+      country: geo.raw_location,
+      raw_location: geo.raw_location,
+      country_codes: geo.country_codes,
+      indonesia_status: geo.indonesia_status,
+      work_mode: workMode,
+      source_url: `${BASE}/jobs/${l.listingId}`,
+    });
+  }
+  return items;
+}
+
+function parseFallbackHtml(html) {
+  const $ = cheerio.load(html);
+  const seen = new Map();
   $('a[href*="/jobs/list_"]').each((_, a) => {
     const u = new URL($(a).attr('href'), BASE);
-    u.search = '';
+    const idMatch = u.pathname.match(/\/jobs\/(list_[A-Za-z0-9_-]+)/);
+    if (!idMatch) return;
+    const canonical = `${BASE}/jobs/${idMatch[1]}`;
     const parts = textParts(a);
     const text = clean(parts.join(' '));
     const title = clean(text.split(/\s+Apply\b/)[0]) || parts[0];
     if (!title) return;
-    out.push({ title, pay: text.match(PAY_RE)?.[0] ?? null, url: u.href });
+    const isUsOnly = US_RE.test(title);
+    seen.set(canonical, {
+      project_name: title,
+      task_type: null,
+      pay: text.match(PAY_RE)?.[0] ?? null,
+      country: isUsOnly ? 'United States (Remote)' : 'Worldwide (Remote)',
+      raw_location: isUsOnly ? 'United States (Remote)' : 'Worldwide (Remote)',
+      country_codes: isUsOnly ? ['US'] : [...ALL_COUNTRY_CODES],
+      work_mode: 'Remote',
+      indonesia_status: isUsOnly ? 'excluded' : 'worldwide',
+      source_url: canonical,
+    });
   });
-  return out;
+  return [...seen.values()];
 }
 
-const seen = new Map();
-for (let n = 1; n <= MAX_PAGES; n++) {
-  const html = await getHtml(n === 1 ? `${BASE}/explore` : `${BASE}/explore?page=${n}`);
-  const list = readPage(html);
-  let added = 0;
-  for (const j of list) {
-    if (!seen.has(j.url)) {
-      seen.set(j.url, j);
-      added++;
-    }
-  }
-  console.log(`Mercor halaman ${n}: ${list.length} proyek, ${added} baru`);
-  if (added === 0) break; // halaman berikutnya tidak memberi data baru
-  await sleep(1000);
+const html = await getHtml(`${BASE}/explore`);
+let items = parseFromNextData(html);
+if (!items || items.length === 0) {
+  console.warn('Mercor: __NEXT_DATA__ tidak ditemukan, memakai fallback HTML');
+  items = parseFallbackHtml(html);
 }
 
-if (seen.size === 0) throw new Error('Mercor: tidak ada proyek terbaca (halaman berubah atau diblokir)');
+if (items.length === 0) {
+  throw new Error('Mercor: tidak ada proyek terbaca (halaman berubah atau diblokir)');
+}
 
-// Mercor hanya menulis "Remote" tanpa negara. Dianggap worldwide,
-// kecuali judulnya menyebut AS secara eksplisit.
-const US_RE = /\b(US|U\.S\.|USA|United States)\b/;
-const items = [...seen.values()].map((j) => ({
-  project_name: j.title,
-  pay: j.pay,
-  country: 'Remote',
-  raw_location: 'Remote',
-  work_mode: 'Remote',
-  indonesia_status: US_RE.test(j.title) ? 'excluded' : 'worldwide',
-  source_url: j.url,
-}));
-console.log('Mercor contoh:', JSON.stringify(items[0]));
+console.log(`Mercor: ${items.length} proyek aktif terbaca`);
+console.log('Mercor contoh:', JSON.stringify(items[0]).slice(0, 400));
 await savePlatform('Mercor', items);
