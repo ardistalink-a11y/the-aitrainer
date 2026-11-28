@@ -1,8 +1,22 @@
-// Scraper berbasis Playwright untuk platform yang merender daftar proyek di client (Alignerr, Productive Playhouse).
+// Scraper berbasis Playwright untuk platform yang merender daftar proyek di client (micro1, Alignerr, Productive Playhouse).
 // Catatan: Meridial sudah pindah ke Greenhouse API (greenhouse.mjs) dan iMerit memakai feed jobs.json (public-feeds.mjs).
 import { chromium } from 'playwright';
 import countries from 'i18n-iso-countries';
-import { clean, decodeHtmlEntities, extractCountryCodes, savePlatform, sleep } from './common.mjs';
+import {
+  ALL_COUNTRY_CODES,
+  clean,
+  decodeHtmlEntities,
+  extractCountryCodes,
+  formatPayRange,
+  savePlatform,
+  sleep,
+} from './common.mjs';
+
+const MICRO1_RESTRICTED = new Set([
+  'AF', 'BY', 'CN', 'CU', 'CD', 'HK', 'IR', 'IQ', 'LY', 'MO', 'MM', 'KP', 'RU',
+  'SO', 'SS', 'SD', 'SY', 'VE', 'UA', 'YE', 'ET',
+]);
+const MICRO1_COUNTRIES = ALL_COUNTRY_CODES.filter((code) => !MICRO1_RESTRICTED.has(code));
 
 const SOURCES = [
   { platform: 'Alignerr', url: 'https://www.alignerr.com/jobs', paths: /\/jobs?\/[^/]+/i, titleFromDetail: 'h1', dedup: true },
@@ -226,10 +240,118 @@ function dedupItems(items) {
   return [...seen.values()];
 }
 
+function formatMicro1Domain(slug) {
+  if (!slug) return null;
+  return clean(String(slug).replace(/[-_]+/g, ' '))
+    .replace(/\b\w/g, (ch) => ch.toUpperCase());
+}
+
+function extractMicro1Pay(job) {
+  const hr = job.ideal_hourly_rate;
+  if (hr && (hr.min || hr.max)) {
+    return formatPayRange({ min: hr.min, max: hr.max, currency: 'USD', unit: 'hr' });
+  }
+  if (job.ideal_monthly_salary_min || job.ideal_monthly_salary_max) {
+    return formatPayRange({
+      min: job.ideal_monthly_salary_min,
+      max: job.ideal_monthly_salary_max,
+      currency: 'USD',
+      unit: 'mo',
+    });
+  }
+  const yr = job.ideal_yearly_compensation;
+  if (yr && (yr.min || yr.max)) {
+    return formatPayRange({ min: yr.min, max: yr.max, currency: 'USD', unit: 'yr' });
+  }
+  return null;
+}
+
+async function scrapeMicro1(page) {
+  // Buka jobs.micro1.ai dengan Chromium agar request ke prod-api.micro1.ai membawa Origin/TLS browser asli
+  await page.goto('https://jobs.micro1.ai/', { waitUntil: 'domcontentloaded', timeout: 60000 });
+  await page.waitForTimeout(2000);
+
+  const allJobs = await page.evaluate(async () => {
+    const endpoint = 'https://prod-api.micro1.ai/api/v1/job/portal';
+    const limit = 100;
+    const out = [];
+    let pageNum = 1;
+    let total = Infinity;
+    while (out.length < total && pageNum <= 20) {
+      const res = await fetch(`${endpoint}?page=${pageNum}&limit=${limit}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+        body: JSON.stringify({ action: 'get_all_jobs', filters: {} }),
+      });
+      if (!res.ok) throw new Error('HTTP ' + res.status + ' dari micro1 portal API');
+      const json = await res.json();
+      const batch = Array.isArray(json?.data) ? json.data : [];
+      total = Number(json?.total) || batch.length;
+      if (!batch.length) break;
+      out.push(...batch);
+      if (batch.length < limit) break;
+      pageNum++;
+    }
+    return out;
+  });
+
+  if (!allJobs.length) throw new Error('micro1 API mengembalikan 0 lowongan');
+
+  const items = allJobs
+    .map((job) => {
+      const title = clean(job.job_name);
+      let sourceUrl = clean(job.apply_url) || (job.job_id ? `https://jobs.micro1.ai/post/${job.job_id}` : null);
+      if (sourceUrl) {
+        try {
+          const u = new URL(sourceUrl);
+          u.search = '';
+          u.hash = '';
+          sourceUrl = u.href;
+        } catch {}
+      }
+      if (!title || !sourceUrl) return null;
+
+      const locRaw = clean(job.location_type) || 'Remote';
+      const explicitCodes = extractCountryCodes(`${title} ${locRaw}`, { allowWorldwide: false });
+      const isGenericRemote = !explicitCodes.length && /\b(?:remote|world\s*wide|global|anywhere)\b/i.test(locRaw);
+      const countryCodes = explicitCodes.length ? explicitCodes : (isGenericRemote ? MICRO1_COUNTRIES : []);
+      const explicitNames = explicitCodes.map((c) => countries.getName(c, 'en')).filter(Boolean);
+      const displayLoc = explicitNames.length
+        ? `${explicitNames.slice(0, 4).join(' / ')}${explicitNames.length > 4 ? ` +${explicitNames.length - 4} more` : ''} (Remote)`
+        : 'Worldwide (Remote)';
+
+      return {
+        project_name: title,
+        task_type: formatMicro1Domain(job.domain_slug) || clean(job.role_type) || null,
+        country: displayLoc,
+        raw_location: displayLoc,
+        country_codes: countryCodes,
+        work_mode: /onsite|on-site/i.test(locRaw) ? 'On-site' : (/hybrid/i.test(locRaw) ? 'Hybrid' : 'Remote'),
+        pay: extractMicro1Pay(job),
+        source_url: sourceUrl,
+      };
+    })
+    .filter(Boolean);
+
+  if (!items.length) throw new Error('micro1 tidak menghasilkan listing valid');
+  await savePlatform('micro1', items);
+  console.log('micro1: ' + items.length + ' listing disimpan via Playwright portal API');
+}
+
 const browser = await chromium.launch();
-const page = await browser.newPage();
+const context = await browser.newContext({
+  userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
+  locale: 'en-US',
+});
+const page = await context.newPage();
 const failed = [];
 try {
+  try {
+    await scrapeMicro1(page);
+  } catch (error) {
+    console.error('micro1 GAGAL:', error.message);
+    failed.push('micro1');
+  }
   for (const source of SOURCES) {
     try {
       const jobs = await scrapeSource(page, source);

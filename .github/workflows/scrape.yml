@@ -29,19 +29,19 @@ jobs:
       - name: Ashby (Lilt)
         if: always()
         run: node ashby.mjs
-      - name: Mercor
-        if: always()
-        run: node mercor.mjs
       - name: OneForma
         if: always()
         run: node oneforma.mjs
-      - name: Public job feeds (iMerit, micro1, REX, SME Careers, CACTUS)
+      - name: Public job feeds (iMerit, REX, SME Careers, CACTUS)
         if: always()
         run: node public-feeds.mjs
       - name: Install browser
         if: always()
         run: npx playwright install --with-deps chromium
-      - name: Additional platforms (Alignerr, Productive Playhouse)
+      - name: Mercor
+        if: always()
+        run: node mercor.mjs
+      - name: Additional platforms (micro1, Alignerr, Productive Playhouse)
         if: always()
         run: node additional-platforms.mjs
       - name: Outlier

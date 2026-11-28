@@ -347,7 +347,6 @@ async function run(platform, scrape) {
 }
 
 await run('iMerit', scrapeImerit);
-await run('micro1', scrapeMicro1);
 await run('RemoExperts', scrapeRex);
 await run('SME Careers', scrapeSme);
 await run('CACTUS', scrapeCactus);
@@ -358,6 +357,6 @@ if (process.env.GITHUB_STEP_SUMMARY) {
     : '\n\nAll public job feeds refreshed successfully.';
   await appendFile(
     process.env.GITHUB_STEP_SUMMARY,
-    '## Public job feeds\n\niMerit, micro1, RemoExperts (REX), SME Careers, and CACTUS.' + statusNote + '\n'
+    '## Public job feeds\n\niMerit, RemoExperts (REX), SME Careers, and CACTUS (micro1 runs via Playwright in additional-platforms.mjs).' + statusNote + '\n'
   );
 }
