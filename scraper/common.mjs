@@ -11,6 +11,11 @@ export const db = createClient(url, key);
 const COUNTRY_NAMES = Object.entries(countries.getNames('en'));
 export const ALL_COUNTRY_CODES = COUNTRY_NAMES.map(([code]) => code).sort();
 const EUROPE_COUNTRY_CODES = 'AD AL AT BA BE BG BY CH CY CZ DE DK EE ES FI FR GB GR HR HU IE IS IT LI LT LU LV MC MD ME MK MT NL NO PL PT RO RS RU SE SI SK SM UA VA'.split(' ');
+const LATAM_COUNTRY_CODES = 'AR BO BR CL CO CR CU DO EC GT HN MX NI PA PE PR PY SV UY VE'.split(' ');
+const NORTH_AMERICA_COUNTRY_CODES = ['US', 'CA', 'MX'];
+const AFRICA_COUNTRY_CODES = 'DZ AO BJ BW BF BI CV CM CF TD KM CG CD CI DJ EG GQ ER SZ ET GA GM GH GN GW KE LS LR LY MG MW ML MR MU MA MZ NA NE NG RW ST SN SC SL SO ZA SS SD TZ TG TN UG ZM ZW'.split(' ');
+const SOUTHEAST_ASIA_COUNTRY_CODES = 'BN ID KH LA MM MY PH SG TH TL VN'.split(' ');
+const APAC_COUNTRY_CODES = 'AU BD BN CN HK ID IN JP KH KR LA LK MM MY NZ PH PK SG TH TW VN'.split(' ');
 
 const COUNTRY_ALIASES = [
   [/\bUSA\b/i, 'US'],
@@ -26,6 +31,7 @@ const COUNTRY_ALIASES = [
   [/\bWales\b/i, 'GB'],
   [/\bUAE\b/i, 'AE'],
   [/\bUnited Arab Emirates\b/i, 'AE'],
+  [/\bChina\b|\bPRC\b/i, 'CN'],
   [/\bBrasil\b/i, 'BR'],
   [/\bSouth Korea\b/i, 'KR'],
   [/\bRepublic of Korea\b/i, 'KR'],
@@ -53,7 +59,7 @@ const COUNTRY_ALIASES = [
 const CITY_COUNTRY_OVERRIDES = new Map();
 for (const [code, names] of Object.entries({
   DE: 'Aalen|Augsburg|Baden-Baden|Bamberg|Bayreuth|Berlin|Erfurt|Frankfurt|Freiburg|Freiburg im Breisgau|Hamburg|Heidelberg|Kaiserslautern|Karlsruhe|Kassel|Koblenz|Landshut|Mainz|Marburg|Munich|München|Passau|Regensburg|Reutlingen|Stuttgart|Trier|Würzburg|Wiesbaden|Pforzheim|Villingen-Schwenningen|Weiden in der Oberpfalz|Albstadt|Heilbronn|Idar-Oberstein|Bad Kreuznach|Lichtenfels|Suhl|Ulm|Ehingen|Münster|Gera|Nuremberg|Bad Mergentheim|Leipzig|Schwäbisch Gmünd|Schwäbisch Hall|Steinau an der Straße|Rosenheim|Cologne|Ingolstadt|Siegen|Neubrandenburg|Aachen|Bad Hersfeld|Oldenburg|Mannheim|Kindsbach|Dresden|Hannover|Essen|Halle (Saale)|Dortmund|Rostock|Chemnitz|Bremen|Bochum|Bonn|Ansbach',
-  US: 'Atlanta|Austin|Boston|Chicago|Cincinnati|Columbus|Dallas|Houston|Indianapolis|Las Vegas|Los Angeles|Louisville|Miami|Nashville|New Orleans|New York|Orlando|Philadelphia|Phoenix|Palo Alto|San Diego|San Francisco|Seattle|Tampa|Washington|Mountain View|Sunnyvale|Redmond|Burlingame|California|Texas|Florida|Hawaii',
+  US: 'Atlanta|Austin|Boston|Chicago|Cincinnati|Columbus|Dallas|Houston|Indianapolis|Las Vegas|Los Angeles|Louisville|Miami|Nashville|New Orleans|New York|Orlando|Philadelphia|Phoenix|Palo Alto|San Diego|San Francisco|Seattle|Tampa|Washington|Mountain View|Sunnyvale|Redmond|Burlingame|Kirkland|Kirkland Washington|California|Texas|Florida|Hawaii',
   FR: 'Paris|Valence|Toulouse|Lyon|Bordeaux|Dijon|Mont-de-Marsan|Montmorillon|Brive-la-Gaillarde|Nantes|Angouleme|Rodez|Clermont-Ferrand|Rignac|Bayonne|Ales|Alençon|Annecy|Chalon-sur-Saône|Albi|Cesson-Sevigne|Charleville-Mézières|Brest|Bourges|Agen|Albaret-Sainte-Marie|Caen|Cahors|Biscarrosse',
   BE: 'Brussels|Leuven|Bruges|Antwerp|Ghent',
   GB: 'London|Bristol|Birmingham|Cambridge|Manchester|Edinburgh|Leeds|Glasgow',
@@ -70,7 +76,7 @@ for (const [code, names] of Object.entries({
   UA: 'Lviv|Kyiv',
   FI: 'Helsinki',
   NO: 'Oslo|Lørenskog|Bergen',
-  IN: 'Hyderabad|New Delhi|Delhi|Mumbai|Bangalore|Bengaluru|Chennai|Kolkata|Pune|Odisha|Assam|Noida|Gurgaon|Gurugram',
+  IN: 'Hyderabad|New Delhi|Delhi|Mumbai|Bangalore|Bengaluru|Chennai|Kolkata|Pune|Odisha|Assam|Noida|Gurgaon|Gurugram|Andhra Pradesh|Andra Pradesh|Telangana|Karnataka|Maharashtra|Tamil Nadu|Uttar Pradesh|West Bengal|Gujarat|Kerala|Rajasthan',
   TH: 'Bangkok|Chiang Mai|Chonburi',
   MY: 'Kuala Lumpur|Butterworth|Penang',
   BR: 'Sao Paulo|São Paulo|San Paulo|Salvador|Fortaleza|Belo Horizonte|Manaus|Curitiba|Belém|Porto Alegre|Goiânia|Campinas|Guarulhos|São Luís|Maceió|Natal|João Pessoa|Recife|Rio de Janeiro',
@@ -172,6 +178,21 @@ export function extractCountryCodes(raw, { allowWorldwide = true } = {}) {
   const found = new Set(cityCountryCodes(text));
   if (/\bEurope\b/i.test(text)) {
     for (const code of EUROPE_COUNTRY_CODES) found.add(code);
+  }
+  if (/\b(?:Latin America|LATAM)\b/i.test(text)) {
+    for (const code of LATAM_COUNTRY_CODES) found.add(code);
+  }
+  if (/\b(?:North(?:ern)? America)\b/i.test(text)) {
+    for (const code of NORTH_AMERICA_COUNTRY_CODES) found.add(code);
+  }
+  if (/\bAfrica\b/i.test(text)) {
+    for (const code of AFRICA_COUNTRY_CODES) found.add(code);
+  }
+  if (/\bSoutheast Asia\b/i.test(text)) {
+    for (const code of SOUTHEAST_ASIA_COUNTRY_CODES) found.add(code);
+  }
+  if (/\bAPAC\b|\bAsia[\s-]Pacific\b/i.test(text)) {
+    for (const code of APAC_COUNTRY_CODES) found.add(code);
   }
   for (const [pattern, code] of COUNTRY_ALIASES) {
     if (pattern.test(text)) found.add(code);

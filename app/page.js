@@ -1,3 +1,4 @@
+import Link from 'next/link';
 import ProjectList from './ProjectList';
 
 export default function Home() {
@@ -10,14 +11,18 @@ export default function Home() {
       <footer className="wrap foot">
         <div className="foot-inner">
           <p>
-            <strong>The AITrainer</strong> aggregates publicly listed AI training opportunities. Not
-            affiliated with any listed platform; all applications happen directly on each platform.
+            <strong>The AITrainer</strong> aggregates publicly listed AI training opportunities worldwide.
+            Independent directory — not affiliated with any listed platform.
           </p>
-          {reportUrl ? (
-            <a className="foot-link" href={reportUrl} target="_blank" rel="noopener noreferrer">
-              Report a broken link ↗
-            </a>
-          ) : null}
+          <div className="foot-links">
+            <Link href="/privacy">Privacy</Link>
+            <Link href="/terms">Terms</Link>
+            {reportUrl ? (
+              <a href={reportUrl} target="_blank" rel="noopener noreferrer">
+                Report broken link ↗
+              </a>
+            ) : null}
+          </div>
         </div>
       </footer>
     </div>
