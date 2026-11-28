@@ -96,98 +96,91 @@ async function scrapeImerit() {
   console.log('iMerit: ' + items.length + ' listing disimpan dari jobs.json');
 }
 
-function parseMicro1Field(text, regex) {
-  const match = text.match(regex);
-  if (!match) return null;
-  let val = clean(match[1]);
-  // Cut off if next section header bled into the same line
-  val = val.replace(/\s+(?:Compensation|Pay\s*rate|Pay|Schedule|About\s+the\s+role|About|Role\s+Overview|Requirements|Responsibilities|Location|Role\s+Location)\s*[:：]?[\s\S]*$/i, '').trim();
-  if (!val || val.length > 140) return null;
-  return val;
+function formatMicro1Domain(slug) {
+  if (!slug) return null;
+  return clean(String(slug).replace(/[-_]+/g, ' '))
+    .replace(/\b\w/g, (ch) => ch.toUpperCase());
 }
 
-async function fetchMicro1Detail(sourceUrl) {
-  for (let attempt = 0; attempt < 2; attempt++) {
-    try {
-      const html = await getText(sourceUrl);
-      const decoded = decodeHtmlEntities(html);
-      const titleMatch = decoded.match(/<title[^>]*>([\s\S]*?)<\/title>/i);
-      const title = clean(titleMatch?.[1]).replace(/\s*\|\s*Apply on Job.*$/i, '');
-      if (!title || /^404\b|not found/i.test(title)) return null;
-
-      // Convert block tags into newlines BEFORE stripping remaining tags
-      const text = decoded
-        .replace(/<script[\s\S]*?<\/script>/gi, (m) => {
-          // Keep Next RSC payload text decoded for Location/Compensation extraction, strip scripts without job copy
-          return /Location:|Compensation:|Pay\s*rate:/i.test(m) ? m : ' ';
-        })
-        .replace(/<style[\s\S]*?<\/style>/gi, ' ')
-        .replace(/<br\s*\/?>/gi, '\n')
-        .replace(/<\/(?:p|li|div|h[1-6]|tr)>/gi, '\n')
-        .replace(/<[^>]+>/g, ' ')
-        .replace(/\\n/g, '\n');
-
-      if (/no longer available|no longer accepting applications|position has been filled|this job has closed/i.test(text)) {
-        return null;
-      }
-
-      const rawLocation = parseMicro1Field(text, /(?:Role\s+Location|Location)\s*[:：]\s*([^\n"\\]{1,180})/i);
-      const pay = parseMicro1Field(text, /(?:Pay\s*rate|Compensation|Hourly\s+Rate)\s*[:：]\s*([^\n"\\]{1,120})/i);
-
-      // Extract explicit countries FIRST; only fall back to MICRO1_COUNTRIES when location is unrestricted Remote/Worldwide
-      const explicitCodes = extractCountryCodes(rawLocation);
-      const isGenericRemote = rawLocation && /\b(?:remote|world\s*wide|global|anywhere)\b/i.test(rawLocation);
-      const countryCodes = explicitCodes.length > 0
-        ? explicitCodes
-        : (isGenericRemote ? MICRO1_COUNTRIES : []);
-
-      return {
-        project_name: title,
-        task_type: null,
-        country: rawLocation,
-        raw_location: rawLocation,
-        country_codes: countryCodes,
-        work_mode: isGenericRemote ? 'Remote' : null,
-        pay,
-        source_url: sourceUrl,
-      };
-    } catch (error) {
-      if (attempt === 1) {
-        console.warn('micro1 detail skipped:', sourceUrl, error.message);
-        return null;
-      }
-      await sleep(800);
-    }
+function extractMicro1Pay(job) {
+  const hr = job.ideal_hourly_rate;
+  if (hr && (hr.min || hr.max)) {
+    return formatPayRange({ min: hr.min, max: hr.max, currency: 'USD', unit: 'hr' });
+  }
+  if (job.ideal_monthly_salary_min || job.ideal_monthly_salary_max) {
+    return formatPayRange({
+      min: job.ideal_monthly_salary_min,
+      max: job.ideal_monthly_salary_max,
+      currency: 'USD',
+      unit: 'mo',
+    });
+  }
+  const yr = job.ideal_yearly_compensation;
+  if (yr && (yr.min || yr.max)) {
+    return formatPayRange({ min: yr.min, max: yr.max, currency: 'USD', unit: 'yr' });
   }
   return null;
 }
 
 async function scrapeMicro1() {
-  const sitemap = await getText('https://jobs.micro1.ai/sitemap.xml');
-  const urls = [...new Set(
-    [...sitemap.matchAll(/<loc>([^<]+)<\/loc>/gi)]
-      .map((match) => decodeHtmlEntities(match[1]).trim())
-      .filter((url) => {
-        try {
-          const parsed = new URL(url);
-          return parsed.hostname === 'jobs.micro1.ai' && /^\/post\/[a-z0-9-]+$/i.test(parsed.pathname);
-        } catch {
-          return false;
-        }
-      })
-  )];
-  if (!urls.length) throw new Error('Sitemap tidak berisi URL lowongan');
+  const endpoint = 'https://prod-api.micro1.ai/api/v1/job/portal';
+  const limit = 100;
+  const allJobs = [];
+  let page = 1;
+  let total = Infinity;
 
-  const items = [];
-  const batchSize = 6;
-  for (let index = 0; index < urls.length; index += batchSize) {
-    const batch = await Promise.all(urls.slice(index, index + batchSize).map(fetchMicro1Detail));
-    items.push(...batch.filter(Boolean));
-    if (index + batchSize < urls.length) await sleep(150);
+  while (allJobs.length < total && page <= 20) {
+    const res = await fetch(`${endpoint}?page=${page}&limit=${limit}`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Accept: 'application/json',
+        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131.0.0.0 Safari/537.36',
+      },
+      body: JSON.stringify({ action: 'get_all_jobs', filters: {} }),
+      signal: AbortSignal.timeout(25000),
+    });
+    if (!res.ok) throw new Error('HTTP ' + res.status + ' dari micro1 portal API');
+    const json = await res.json();
+    const batch = Array.isArray(json?.data) ? json.data : [];
+    total = Number(json?.total) || batch.length;
+    if (!batch.length) break;
+    allJobs.push(...batch);
+    if (batch.length < limit) break;
+    page++;
+    await sleep(150);
   }
-  if (!items.length) throw new Error('Tidak ada detail lowongan aktif yang terbaca dari sitemap');
+
+  if (!allJobs.length) throw new Error('micro1 API mengembalikan 0 lowongan');
+
+  const items = allJobs
+    .map((job) => {
+      const title = clean(job.job_name);
+      const sourceUrl = clean(job.apply_url) || (job.job_id ? `https://jobs.micro1.ai/post/${job.job_id}` : null);
+      if (!title || !sourceUrl) return null;
+
+      const locRaw = clean(job.location_type) || 'Remote';
+      const explicitCodes = extractCountryCodes(`${title} ${locRaw}`);
+      const isGenericRemote = !explicitCodes.length && /\b(?:remote|world\s*wide|global|anywhere)\b/i.test(locRaw);
+      const countryCodes = explicitCodes.length ? explicitCodes : (isGenericRemote ? MICRO1_COUNTRIES : []);
+      const displayLoc = explicitCodes.length ? locRaw : 'Worldwide (Remote)';
+
+      return {
+        project_name: title,
+        task_type: formatMicro1Domain(job.domain_slug) || clean(job.role_type) || null,
+        country: displayLoc,
+        raw_location: displayLoc,
+        country_codes: countryCodes,
+        work_mode: /onsite|on-site/i.test(locRaw) ? 'On-site' : (/hybrid/i.test(locRaw) ? 'Hybrid' : 'Remote'),
+        pay: extractMicro1Pay(job),
+        source_url: sourceUrl,
+      };
+    })
+    .filter(Boolean);
+
+  if (!items.length) throw new Error('micro1 API tidak menghasilkan listing valid');
   await savePlatform('micro1', items);
-  console.log('micro1: ' + items.length + ' listing disimpan dari sitemap (' + urls.length + ' URL)');
+  console.log('micro1: ' + items.length + ' listing disimpan dari portal API (' + page + ' halaman)');
 }
 
 async function scrapeSme() {
