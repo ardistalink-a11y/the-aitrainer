@@ -1,18 +1,18 @@
-import { Inter, Space_Grotesk } from 'next/font/google';
+import { Plus_Jakarta_Sans, JetBrains_Mono } from 'next/font/google';
 import { Analytics } from '@vercel/analytics/react';
 import './globals.css';
 
-const sans = Inter({
+const sans = Plus_Jakarta_Sans({
   subsets: ['latin'],
-  weight: ['400', '500', '600', '700'],
+  weight: ['400', '500', '600', '700', '800'],
   variable: '--font-sans',
   display: 'swap',
 });
 
-const display = Space_Grotesk({
+const mono = JetBrains_Mono({
   subsets: ['latin'],
-  weight: ['500', '600', '700'],
-  variable: '--font-display',
+  weight: ['400', '500', '600'],
+  variable: '--font-mono',
   display: 'swap',
 });
 
@@ -21,48 +21,50 @@ const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || 'https://theaitrainer.verc
 export const metadata = {
   metadataBase: new URL(SITE_URL),
   title: {
-    default: 'The AITrainer — Global AI Training & RLHF Projects',
-    template: '%s — The AITrainer',
+    default: 'EvaloraHub — AI Evaluator & Data Training Projects',
+    template: '%s — EvaloraHub',
   },
   description:
-    'Minimalist global directory of open AI training, RLHF, data annotation, and domain-expert projects across 16+ platforms, updated daily with industry news and email digests.',
+    'Learn · Explore · Grow. Real remote openings for AI evaluators, data annotators, RLHF trainers, and domain experts across 16+ platforms, refreshed daily with AI industry news.',
   keywords: [
+    'EvaloraHub',
+    'AI evaluator jobs',
     'AI trainer jobs',
     'RLHF projects',
-    'remote AI training',
     'data annotation jobs',
-    'Outlier',
+    'remote AI work',
     'Mercor',
+    'Outlier',
     'Alignerr',
+    'micro1',
     'Welo',
     'OneForma',
-    'micro1',
   ],
   openGraph: {
     type: 'website',
     locale: 'en_US',
     url: SITE_URL,
-    siteName: 'The AITrainer',
-    title: 'The AITrainer — Global AI Training & RLHF Projects',
+    siteName: 'EvaloraHub',
+    title: 'EvaloraHub — AI Evaluator & Data Training Projects',
     description:
-      'Discover open AI training, RLHF, coding, and domain-expert projects across 16+ platforms in one minimalist directory.',
+      'Real remote openings for AI evaluators, data annotators, and AI trainers across 16+ platforms, refreshed daily.',
   },
   twitter: {
     card: 'summary_large_image',
-    title: 'The AITrainer — Global AI Training & RLHF Projects',
+    title: 'EvaloraHub — AI Evaluator & Data Training Projects',
     description:
-      'Discover open AI training, RLHF, coding, and domain-expert projects across 16+ platforms in one minimalist directory.',
+      'Real remote openings for AI evaluators, data annotators, and AI trainers across 16+ platforms, refreshed daily.',
   },
 };
 
 export const viewport = {
-  themeColor: '#09090b',
+  themeColor: '#07070a',
   colorScheme: 'dark',
 };
 
 export default function RootLayout({ children }) {
   return (
-    <html lang="en" className={`${sans.variable} ${display.variable}`}>
+    <html lang="en" className={`${sans.variable} ${mono.variable}`}>
       <body>
         {children}
         <Analytics />

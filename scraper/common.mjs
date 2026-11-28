@@ -96,6 +96,7 @@ for (const [code, names] of Object.entries({
   SK: 'Bratislava|Trnava',
   SI: 'Ljubljana',
   TW: 'Taipei',
+  SG: 'Singapore|Ang Mo Kio|Orchard Road|Punggol|Sengkang|Serangoon|Woodlands|Bukit Timah|Choa Chu Kang|Hougang|Tampines|Pasir Ris|Sembawang|Toa Payoh|Yishun|Jurong|Bedok|Clementi|Bishan|Bukit Batok|Queenstown|Novena|Marina Bay',
   NZ: 'Wellington|Auckland',
   ZA: 'Cape Town|Johannesburg',
   LT: 'Vilnius',
@@ -144,7 +145,7 @@ function cityCountryCode(value) {
   return matches?.size === 1 ? [...matches][0] : null;
 }
 
-function cityCountryCodes(raw) {
+function cityCountryCodes(raw, { overridesOnly = false } = {}) {
   const found = new Set();
   for (const part of String(raw || '').split(/[\/;|]+/)) {
     const cleanedPart = part.replace(/\((?:remote|hybrid|on-?site)\)/gi, '').trim();
@@ -161,7 +162,8 @@ function cityCountryCodes(raw) {
       continue;
     }
     for (const candidate of new Set([cleanedPart, pieces[0]].filter(Boolean))) {
-      const code = cityCountryCode(candidate);
+      const key = normalizeKey(candidate);
+      const code = overridesOnly ? CITY_COUNTRY_OVERRIDES.get(key) : cityCountryCode(candidate);
       if (code) found.add(code);
     }
   }
@@ -175,32 +177,37 @@ export function extractCountryCodes(raw, { allowWorldwide = true } = {}) {
   if (allowWorldwide && WORLDWIDE_RE.test(text)) {
     return [...ALL_COUNTRY_CODES];
   }
-  const found = new Set(cityCountryCodes(text));
+  const explicit = new Set();
   if (/\bEurope\b/i.test(text)) {
-    for (const code of EUROPE_COUNTRY_CODES) found.add(code);
+    for (const code of EUROPE_COUNTRY_CODES) explicit.add(code);
   }
   if (/\b(?:Latin America|LATAM)\b/i.test(text)) {
-    for (const code of LATAM_COUNTRY_CODES) found.add(code);
+    for (const code of LATAM_COUNTRY_CODES) explicit.add(code);
   }
   if (/\b(?:North(?:ern)? America)\b/i.test(text)) {
-    for (const code of NORTH_AMERICA_COUNTRY_CODES) found.add(code);
+    for (const code of NORTH_AMERICA_COUNTRY_CODES) explicit.add(code);
   }
   if (/\bAfrica\b/i.test(text)) {
-    for (const code of AFRICA_COUNTRY_CODES) found.add(code);
+    for (const code of AFRICA_COUNTRY_CODES) explicit.add(code);
   }
   if (/\bSoutheast Asia\b/i.test(text)) {
-    for (const code of SOUTHEAST_ASIA_COUNTRY_CODES) found.add(code);
+    for (const code of SOUTHEAST_ASIA_COUNTRY_CODES) explicit.add(code);
   }
   if (/\bAPAC\b|\bAsia[\s-]Pacific\b/i.test(text)) {
-    for (const code of APAC_COUNTRY_CODES) found.add(code);
+    for (const code of APAC_COUNTRY_CODES) explicit.add(code);
   }
   for (const [pattern, code] of COUNTRY_ALIASES) {
-    if (pattern.test(text)) found.add(code);
+    if (pattern.test(text)) explicit.add(code);
   }
   for (const [code, name] of COUNTRY_NAMES) {
     const normName = normalizeCountryText(name);
-    if (normName && normalized.includes(' ' + normName + ' ')) found.add(code);
+    if (normName && normalized.includes(' ' + normName + ' ')) explicit.add(code);
   }
+
+  // Jika teks sudah menyebut nama negara eksplisit (mis. "Singapore / Ang Mo Kio / Sengkang"),
+  // hanya pakai override kota yang terverifikasi agar nama distrik lokal tidak bentrok dengan negara lain.
+  const cityCodes = cityCountryCodes(text, { overridesOnly: explicit.size > 0 });
+  const found = new Set([...explicit, ...cityCodes]);
   return [...found].sort();
 }
 

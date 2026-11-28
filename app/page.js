@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import ProjectList from './ProjectList';
+import { EvaloraWordmark } from './EvaloraLogo';
 
 export default function Home() {
   const reportUrl = process.env.NEXT_PUBLIC_REPORT_URL;
@@ -10,10 +11,13 @@ export default function Home() {
       <ProjectList />
       <footer className="wrap foot">
         <div className="foot-inner">
-          <p>
-            <strong>The AITrainer</strong> aggregates publicly listed AI training opportunities worldwide.
-            Independent directory — not affiliated with any listed platform.
-          </p>
+          <div className="foot-brand">
+            <EvaloraWordmark size={28} showTagline />
+            <p>
+              Independent directory aggregating publicly listed AI evaluation &amp; training projects worldwide.
+              Not affiliated with any listed platform.
+            </p>
+          </div>
           <div className="foot-links">
             <Link href="/privacy">Privacy</Link>
             <Link href="/terms">Terms</Link>

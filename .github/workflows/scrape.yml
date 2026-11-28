@@ -51,7 +51,13 @@ jobs:
         if: always()
         continue-on-error: true
         run: node backfill-countries.mjs
-      - name: Send daily new-project email digests
+      - name: AI location enrichment (Gemini Flash)
+        if: always()
+        continue-on-error: true
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: node ai-enrich.mjs
+      - name: Send new-project email digests (Resend)
         if: always()
         continue-on-error: true
         env:

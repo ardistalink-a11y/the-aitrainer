@@ -1,8 +1,8 @@
-// Mengirim email ringkasan harian (daily digest) via Resend untuk user yang mengaktifkan alert.
+// Mengirim email ringkasan (daily / weekly digest) via Resend untuk user EvaloraHub yang mengaktifkan alert.
 import { db, sleep } from './common.mjs';
 
 const RESEND_API_KEY = process.env.RESEND_API_KEY;
-const EMAIL_FROM = process.env.EMAIL_FROM || 'The AITrainer <onboarding@resend.dev>';
+const EMAIL_FROM = process.env.EMAIL_FROM || 'EvaloraHub <onboarding@resend.dev>';
 const SITE_URL = (process.env.SITE_URL || 'https://theaitrainer.vercel.app').replace(/\/+$/, '');
 const LOOKBACK_HOURS = Number(process.env.NOTIFY_LOOKBACK_HOURS || 26);
 
@@ -56,59 +56,61 @@ function matchesAlert(project, alert) {
 function buildEmail(projects, alert) {
   const shown = projects.slice(0, 25);
   const remaining = projects.length - shown.length;
+  const freqLabel = alert.frequency === 'weekly' ? 'weekly' : 'daily';
   const filterParts = [];
   if (alert.country_code && alert.country_code !== 'all') {
     filterParts.push(alert.country_code === 'worldwide' ? 'Worldwide only' : `Country: ${alert.country_code}`);
   }
   if (alert.role) filterParts.push(`Role: ${alert.role}`);
   if (alert.platform) filterParts.push(`Platform: ${alert.platform}`);
-  const filterSummary = filterParts.length ? filterParts.join(' · ') : 'All new AI training projects';
+  const filterSummary = filterParts.length ? filterParts.join(' · ') : 'All new AI training roles';
 
-  const subject = `${projects.length} new AI training project${projects.length === 1 ? '' : 's'} on The AITrainer`;
+  const subject = `${projects.length} new AI training role${projects.length === 1 ? '' : 's'} on EvaloraHub`;
 
   const rowsHtml = shown.map((p) => {
-    const meta = [p.pay, p.raw_location].filter(Boolean).map(escapeHtml).join(' &bull; ');
+    const meta = [p.raw_location].filter(Boolean).map(escapeHtml).join(' · ');
     return `
       <tr>
-        <td style="padding:14px 0;border-bottom:1px solid #ece4e5;">
-          <div style="font-size:11px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;color:#d4202f;margin-bottom:4px;">
-            ${escapeHtml(p.platform)}
+        <td style="padding:14px 0;border-bottom:1px solid #23242d;">
+          <div style="font-size:11px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;color:#38bdf8;margin-bottom:4px;">
+            ${escapeHtml(p.platform)}${p.pay ? ` &nbsp;&middot;&nbsp; <span style="color:#34d399;">${escapeHtml(p.pay)}</span>` : ''}
           </div>
-          <a href="${escapeHtml(p.source_url)}" style="font-size:16px;font-weight:600;color:#1b1517;text-decoration:none;line-height:1.35;">
+          <a href="${escapeHtml(p.source_url)}" style="font-size:15px;font-weight:600;color:#fafafa;text-decoration:none;line-height:1.4;">
             ${escapeHtml(p.project_name)}
           </a>
-          ${meta ? `<div style="font-size:13px;color:#6c6164;margin-top:4px;">${meta}</div>` : ''}
+          ${meta ? `<div style="font-size:12px;color:#8e8e99;margin-top:4px;">${meta}</div>` : ''}
         </td>
       </tr>
     `;
   }).join('');
 
   const html = `
-    <div style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;max-width:600px;margin:0 auto;padding:24px 20px;color:#1b1517;background:#ffffff;">
-      <div style="border-top:4px solid #d4202f;padding-top:16px;margin-bottom:16px;">
-        <h1 style="margin:0;font-size:24px;letter-spacing:-0.03em;">The <span style="color:#d4202f;">AI</span>Trainer</h1>
-        <p style="margin:6px 0 0;font-size:14px;color:#6c6164;">
-          <strong>${projects.length}</strong> new project${projects.length === 1 ? '' : 's'} found &middot; ${escapeHtml(filterSummary)}
+    <div style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Inter,sans-serif;max-width:600px;margin:0 auto;padding:28px 22px;color:#fafafa;background:#09090b;">
+      <div style="border-top:3px solid #3b82f6;padding-top:18px;margin-bottom:18px;">
+        <h1 style="margin:0;font-size:22px;letter-spacing:-0.03em;color:#fafafa;">Evalora<span style="color:#6366f1;">Hub</span></h1>
+        <p style="margin:6px 0 0;font-size:14px;color:#a1a1aa;">
+          <strong style="color:#fafafa;">${projects.length}</strong> new role${projects.length === 1 ? '' : 's'} in your ${freqLabel} digest &middot; ${escapeHtml(filterSummary)}
         </p>
       </div>
       <table width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;">
         ${rowsHtml}
       </table>
-      ${remaining > 0 ? `<p style="font-size:13px;color:#6c6164;margin:16px 0 0;">+ ${remaining} more new project${remaining === 1 ? '' : 's'} available on the board.</p>` : ''}
+      ${remaining > 0 ? `<p style="font-size:13px;color:#8e8e99;margin:16px 0 0;">+ ${remaining} more new role${remaining === 1 ? '' : 's'} available on EvaloraHub.</p>` : ''}
       <div style="margin-top:24px;">
-        <a href="${escapeHtml(SITE_URL)}" style="display:inline-block;background:#d4202f;color:#ffffff;padding:10px 18px;border-radius:8px;text-decoration:none;font-size:14px;font-weight:600;">
-          Browse all projects
+        <a href="${escapeHtml(SITE_URL)}" style="display:inline-block;background:#3b82f6;color:#ffffff;padding:10px 18px;border-radius:999px;text-decoration:none;font-size:14px;font-weight:600;">
+          Explore all roles &rarr;
         </a>
       </div>
-      <p style="margin-top:28px;padding-top:16px;border-top:1px solid #ece4e5;font-size:12px;color:#6c6164;">
-        You received this email because you enabled daily new-project alerts on The AITrainer.
-        <a href="${escapeHtml(SITE_URL)}/?alerts=1" style="color:#d4202f;">Manage or pause alerts</a>.
+      <p style="margin-top:28px;padding-top:16px;border-top:1px solid #23242d;font-size:12px;color:#71717a;">
+        EvaloraHub &middot; Learn &bull; Explore &bull; Grow.<br/>
+        You received this email because you enabled ${freqLabel} alerts.
+        <a href="${escapeHtml(SITE_URL)}/?alerts=1" style="color:#38bdf8;">Manage or pause alerts</a>.
       </p>
     </div>
   `;
 
   const text = [
-    `The AITrainer — ${projects.length} new project(s)`,
+    `EvaloraHub — ${projects.length} new role(s) (${freqLabel} digest)`,
     `Filters: ${filterSummary}`,
     '',
     ...shown.map((p) => {
@@ -149,20 +151,43 @@ const runNow = new Date();
 const runIso = runNow.toISOString();
 const defaultSinceIso = new Date(runNow.getTime() - LOOKBACK_HOURS * 3600 * 1000).toISOString();
 
-const { data: alerts, error: alertsError } = await db
+// Query with optional frequency column (fallback cleanly if migration hasn't run yet)
+let alertsRes = await db
   .from('email_alerts')
-  .select('user_id, email, country_code, role, platform, last_notified_at')
+  .select('user_id, email, country_code, role, platform, frequency, last_notified_at')
   .eq('enabled', true);
 
-if (alertsError) throw alertsError;
+if (alertsRes.error && /frequency/i.test(alertsRes.error.message || '')) {
+  alertsRes = await db
+    .from('email_alerts')
+    .select('user_id, email, country_code, role, platform, last_notified_at')
+    .eq('enabled', true);
+}
+if (alertsRes.error) throw alertsRes.error;
 
-if (!alerts || alerts.length === 0) {
+const alerts = alertsRes.data || [];
+if (alerts.length === 0) {
   console.log('Notifikasi email: tidak ada subscriber aktif.');
   process.exit(0);
 }
 
-const earliestCutoff = alerts.reduce((minIso, sub) => {
-  const candidate = sub.last_notified_at || defaultSinceIso;
+// Filter weekly subscribers: skip if already notified within the last 6.5 days
+const WEEKLY_MS = 6.5 * 24 * 3600 * 1000;
+const dueAlerts = alerts.filter((sub) => {
+  if (sub.frequency !== 'weekly' || !sub.last_notified_at) return true;
+  return runNow.getTime() - Date.parse(sub.last_notified_at) >= WEEKLY_MS;
+});
+
+if (dueAlerts.length === 0) {
+  console.log('Notifikasi email: tidak ada subscriber yang jatuh tempo hari ini.');
+  process.exit(0);
+}
+
+const earliestCutoff = dueAlerts.reduce((minIso, sub) => {
+  const fallback = sub.frequency === 'weekly'
+    ? new Date(runNow.getTime() - 7 * 24 * 3600 * 1000).toISOString()
+    : defaultSinceIso;
+  const candidate = sub.last_notified_at || fallback;
   return candidate < minIso ? candidate : minIso;
 }, defaultSinceIso);
 
@@ -172,7 +197,7 @@ const { data: recentProjects, error: projError } = await db
   .eq('status', 'open')
   .gt('created_at', earliestCutoff)
   .order('created_at', { ascending: false })
-  .limit(500);
+  .limit(600);
 
 if (projError) throw projError;
 
@@ -185,8 +210,11 @@ let sent = 0;
 let skipped = 0;
 let failed = 0;
 
-for (const alert of alerts) {
-  const since = alert.last_notified_at || defaultSinceIso;
+for (const alert of dueAlerts) {
+  const fallback = alert.frequency === 'weekly'
+    ? new Date(runNow.getTime() - 7 * 24 * 3600 * 1000).toISOString()
+    : defaultSinceIso;
+  const since = alert.last_notified_at || fallback;
   const matching = recentProjects.filter(
     (p) => p.created_at > since && matchesAlert(p, alert)
   );

@@ -1,25 +1,25 @@
 import { NextResponse } from 'next/server';
 
-export const revalidate = 1800; // Refresh every 30 minutes
+export const revalidate = 1800; // Cache on CDN for 30 minutes
 
 const FEEDS = [
   {
-    name: 'Google News',
-    tag: 'AI Training',
-    url: 'https://news.google.com/rss/search?q=%22AI+training%22+OR+%22RLHF%22+OR+%22data+annotation%22+OR+%22Outlier+AI%22+OR+%22Mercor%22+OR+%22Scale+AI%22&hl=en-US&gl=US&ceid=US:en',
-    limit: 16,
+    name: 'The Verge',
+    tag: 'AI Industry',
+    url: 'https://www.theverge.com/rss/ai-artificial-intelligence/index.xml',
+    limit: 10,
   },
   {
     name: 'Hugging Face',
     tag: 'Research & Models',
     url: 'https://huggingface.co/blog/feed.xml',
-    limit: 8,
+    limit: 10,
   },
   {
-    name: 'The Verge',
-    tag: 'AI Industry',
-    url: 'https://www.theverge.com/rss/ai-artificial-intelligence/index.xml',
-    limit: 8,
+    name: 'Google News',
+    tag: 'AI Training',
+    url: 'https://news.google.com/rss/search?q=%22AI+training%22+OR+%22RLHF%22+OR+%22data+annotation%22+OR+%22Outlier+AI%22+OR+%22Mercor%22+OR+%22Scale+AI%22&hl=en-US&gl=US&ceid=US:en',
+    limit: 16,
   },
 ];
 
@@ -63,6 +63,24 @@ function getAtomLink(block) {
   return stripCdata(getTag(block, 'link'));
 }
 
+function extractImage(block) {
+  const patterns = [
+    /<media:content\b[^>]*url=["']([^"']+)["']/i,
+    /<media:thumbnail\b[^>]*url=["']([^"']+)["']/i,
+    /<enclosure\b[^>]*type=["']image\/[^"']+["'][^>]*url=["']([^"']+)["']/i,
+    /<enclosure\b[^>]*url=["']([^"']+\.(?:jpg|jpeg|png|webp|avif)[^"']*)["']/i,
+    /<img\b[^>]*src=["']([^"']+)["']/i,
+  ];
+  const unescaped = decodeEntities(stripCdata(block));
+  for (const re of patterns) {
+    const m = unescaped.match(re);
+    if (m?.[1] && /^https?:\/\//i.test(m[1]) && !/pixel|1x1|favicon|googleusercontent\.com\/.*=s\d+-c/i.test(m[1])) {
+      return m[1];
+    }
+  }
+  return null;
+}
+
 function parseFeed(xml, feed) {
   const items = [];
   const rssBlocks = [...xml.matchAll(/<item\b[^>]*>([\s\S]*?)<\/item>/gi)];
@@ -76,7 +94,6 @@ function parseFeed(xml, feed) {
     if (!title || !link || !/^https?:\/\//i.test(link)) continue;
 
     let source = cleanText(getTag(block, 'source')) || feed.name;
-    // Google News appends " - Publisher Name" to title
     if (feed.name === 'Google News') {
       const dashIdx = title.lastIndexOf(' - ');
       if (dashIdx > 24) {
@@ -87,11 +104,10 @@ function parseFeed(xml, feed) {
 
     const rawDesc = getTag(block, 'description') || getTag(block, 'summary') || getTag(block, 'content');
     let summary = cleanText(rawDesc);
-    // Google News descriptions often just repeat the title + source
     if (feed.name === 'Google News' || summary.length < 30 || summary.toLowerCase().startsWith(title.toLowerCase().slice(0, 35))) {
       summary = '';
-    } else if (summary.length > 180) {
-      summary = summary.slice(0, 177).replace(/\s+\S*$/, '') + '…';
+    } else if (summary.length > 210) {
+      summary = summary.slice(0, 207).replace(/\s+\S*$/, '') + '…';
     }
 
     const rawDate = stripCdata(
@@ -99,6 +115,7 @@ function parseFeed(xml, feed) {
     );
     const ts = Date.parse(rawDate);
     const publishedAt = Number.isFinite(ts) ? new Date(ts).toISOString() : null;
+    const image = extractImage(block);
 
     items.push({
       id: link,
@@ -107,6 +124,7 @@ function parseFeed(xml, feed) {
       source,
       tag: feed.tag,
       summary,
+      image,
       publishedAt,
     });
   }
@@ -114,11 +132,31 @@ function parseFeed(xml, feed) {
   return items;
 }
 
+async function fetchOgImage(url) {
+  try {
+    const res = await fetch(url, {
+      headers: { 'User-Agent': 'Mozilla/5.0 (compatible; EvaloraHubBot/1.0)' },
+      redirect: 'follow',
+      signal: AbortSignal.timeout(2500),
+    });
+    if (!res.ok) return null;
+    const html = (await res.text()).slice(0, 40000);
+    const m =
+      html.match(/<meta\b[^>]*property=["']og:image["'][^>]*content=["']([^"']+)["']/i) ||
+      html.match(/<meta\b[^>]*content=["']([^"']+)["'][^>]*property=["']og:image["']/i) ||
+      html.match(/<meta\b[^>]*name=["']twitter:image["'][^>]*content=["']([^"']+)["']/i);
+    const img = m?.[1] ? decodeEntities(m[1]).trim() : null;
+    return img && /^https?:\/\//i.test(img) ? img : null;
+  } catch {
+    return null;
+  }
+}
+
 export async function GET() {
   const results = await Promise.allSettled(
     FEEDS.map(async (feed) => {
       const res = await fetch(feed.url, {
-        headers: { 'User-Agent': 'Mozilla/5.0 (compatible; TheAITrainer/1.0)' },
+        headers: { 'User-Agent': 'Mozilla/5.0 (compatible; EvaloraHub/1.0)' },
         next: { revalidate: 1800 },
         signal: AbortSignal.timeout(8000),
       });
@@ -133,7 +171,7 @@ export async function GET() {
   for (const res of results) {
     if (res.status !== 'fulfilled') continue;
     for (const item of res.value) {
-      const key = item.title.toLowerCase().slice(0, 60);
+      const key = item.title.toLowerCase().slice(0, 58);
       if (seen.has(key)) continue;
       seen.add(key);
       articles.push(item);
@@ -146,10 +184,32 @@ export async function GET() {
     return tb - ta;
   });
 
+  // Ensure the top 4 featured stories have rich images (skip Google News redirect URLs; enrich Hugging Face / direct URLs)
+  const top = articles.slice(0, 24);
+  const enrichTargets = top
+    .filter((a) => !a.image && !a.url.includes('news.google.com'))
+    .slice(0, 4);
+
+  if (enrichTargets.length) {
+    await Promise.allSettled(
+      enrichTargets.map(async (article) => {
+        const og = await fetchOgImage(article.url);
+        if (og) article.image = og;
+      })
+    );
+  }
+
+  // Promote the freshest article with an image & summary to position 0 for a rich Hero Top Story
+  const heroIdx = top.findIndex((a) => a.image && a.summary);
+  if (heroIdx > 0) {
+    const [hero] = top.splice(heroIdx, 1);
+    top.unshift(hero);
+  }
+
   return NextResponse.json(
     {
       updatedAt: new Date().toISOString(),
-      articles: articles.slice(0, 24),
+      articles: top,
     },
     {
       headers: {

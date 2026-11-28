@@ -41,6 +41,7 @@ function summarizeLocations(locs, codes) {
 
 function mapPosting(p) {
   const c = p.categories || {};
+  const title = clean(p.text);
   const locs =
     Array.isArray(c.allLocations) && c.allLocations.length
       ? c.allLocations
@@ -48,10 +49,25 @@ function mapPosting(p) {
         ? [c.location]
         : [];
   const rawJoined = locs.join(' / ');
-  const codes = extractCountryCodes(rawJoined);
+
+  // Jika judul secara eksplisit mencantumkan 1 negara di dalam kurung seperti "(Singapore)" atau "(Thailand)",
+  // dan location utama Lever juga sesuai, gunakan negara tersebut agar distrik lokal tidak menimbulkan false positive.
+  const parenMatch = title.match(/\(([^()]{2,40})\)\s*$/);
+  const titleParenCodes = parenMatch ? extractCountryCodes(parenMatch[1], { allowWorldwide: false }) : [];
+  const primaryLocCodes = c.location ? extractCountryCodes(c.location, { allowWorldwide: true }) : [];
+  let codes;
+  if (
+    titleParenCodes.length === 1 &&
+    (primaryLocCodes.length === 0 || primaryLocCodes.includes(titleParenCodes[0]))
+  ) {
+    codes = titleParenCodes;
+  } else {
+    codes = extractCountryCodes(rawJoined);
+  }
+
   const locSummary = summarizeLocations(locs, codes);
   return {
-    project_name: clean(p.text),
+    project_name: title,
     task_type: clean(c.team || c.department) || null,
     country: locSummary,
     raw_location: locSummary,

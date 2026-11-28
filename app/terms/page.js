@@ -1,60 +1,60 @@
 import Link from 'next/link';
+import { EvaloraWordmark } from '../EvaloraLogo';
 
 export const metadata = {
-  title: 'Terms of Service — The AITrainer',
-  description: 'Terms of use for The AITrainer AI training project directory.',
+  title: 'Terms of Service',
+  description: 'Terms of use for the EvaloraHub AI evaluator and data training directory.',
 };
 
 export default function TermsPage() {
   return (
     <div className="page-shell">
-      <nav className="topbar">
-        <div className="wrap topbar-inner">
-          <Link href="/" className="brand-lockup">
-            <span className="brand-mark" aria-hidden="true">AI</span>
-            <span className="brand-word">The <span>AI</span>Trainer</span>
+      <div className="ambient-glow" aria-hidden="true" />
+      <div className="pill-nav-wrap">
+        <nav className="pill-nav">
+          <Link href="/" className="brand-link">
+            <EvaloraWordmark size={24} />
           </Link>
-          <Link href="/" className="btn btn-sm">← Back to projects</Link>
-        </div>
-      </nav>
+          <Link href="/" className="btn btn-sm">← Back to EvaloraHub</Link>
+        </nav>
+      </div>
 
       <main className="wrap legal-page">
-        <p className="eyebrow">Legal</p>
+        <p className="eyebrow">LEGAL</p>
         <h1>Terms of Service</h1>
         <p className="legal-date">Last updated: November 28, 2026</p>
 
         <section>
-          <h2>1. Directory Purpose</h2>
+          <h2>1. Independent Directory</h2>
           <p>
-            The AITrainer is an independent aggregator that collects publicly listed AI training, RLHF, data
-            annotation, and domain-expert opportunities from third-party platforms. We are not affiliated with,
-            endorsed by, or acting on behalf of any listed platform.
+            EvaloraHub (<em>Learn · Explore · Grow</em>) is an independent aggregator collecting publicly listed AI
+            evaluation, RLHF, data annotation, and domain-expert roles from third-party platforms. We are not
+            affiliated with or endorsed by any listed platform.
           </p>
         </section>
 
         <section>
-          <h2>2. Accuracy &amp; Availability</h2>
+          <h2>2. Listing Accuracy</h2>
           <p>
-            Listings are refreshed automatically on a daily schedule. Pay rates, country eligibility, and open
-            status may change at any time on the source platform. Always confirm full project details directly
-            on the original platform before applying.
+            Listings are refreshed automatically each day. Compensation, country eligibility, and availability can
+            change at any time on the source platform. Always verify exact details directly on the original platform
+            before applying.
           </p>
         </section>
 
         <section>
-          <h2>3. User Accounts &amp; Email Alerts</h2>
+          <h2>3. Accounts &amp; Email Digests</h2>
           <p>
-            You are responsible for maintaining access to your account. Email digests are provided on a best-effort
-            basis and can be paused or modified at any time. We reserve the right to suspend accounts that abuse
-            the service or attempt automated scraping of user data.
+            You may pause or customize your daily or weekly email alerts at any time. We reserve the right to restrict
+            automated abuse or unauthorized scraping of user data.
           </p>
         </section>
 
         <section>
           <h2>4. Limitation of Liability</h2>
           <p>
-            The service is provided &ldquo;as is&rdquo; without warranties of any kind. The AITrainer is not
-            responsible for hiring outcomes, payment disputes, or policies on third-party platforms.
+            EvaloraHub is provided &ldquo;as is&rdquo; without warranties of any kind. We are not responsible for
+            application outcomes, payment terms, or policies on external platforms.
           </p>
         </section>
       </main>

@@ -4,40 +4,40 @@ import { useState } from 'react';
 
 const FAQS = [
   {
-    q: 'What is The AITrainer?',
-    a: 'The AITrainer is a free, independent global directory that gathers open AI training, RLHF, data annotation, coding evaluation, and subject-matter expert roles across 16+ major platforms into one minimalist board.',
+    q: 'What is EvaloraHub?',
+    a: 'EvaloraHub (Learn · Explore · Grow) is a free, independent global directory that gathers open AI evaluation, RLHF, data annotation, coding, and subject-matter expert roles across 16+ major platforms into one minimalist hub.',
   },
   {
-    q: 'How often are projects updated?',
-    a: 'Our automated scrapers run every day to fetch newly opened projects, refresh pay rates and country eligibility, and mark expired or filled roles as closed.',
+    q: 'How often are projects refreshed?',
+    a: 'Automated scrapers run daily to add newly opened roles, update pay rates and country eligibility, run AI disambiguation on ambiguous locations, and mark expired roles as closed.',
   },
   {
-    q: 'Do I apply here or on the original platform?',
-    a: 'Always directly on the original platform. Clicking any project card opens the official listing on that platform (such as Mercor, Outlier, Alignerr, Welo, Lilt, micro1, OneForma, Meridial, or SME Careers). We never collect resumes or charge fees.',
+    q: 'Do I apply on EvaloraHub or the original platform?',
+    a: 'Always directly on the original platform. Clicking any role opens the official listing on Mercor, Outlier, Alignerr, micro1, Welo, Lilt, OneForma, Meridial, SME Careers, etc. EvaloraHub never collects resumes or charges fees.',
   },
   {
-    q: 'Why does the Country filter hide Worldwide roles by default?',
-    a: 'When you pick a specific country (for example United States, India, Germany, or Indonesia), we show roles that explicitly target or include that country so your results stay relevant and free from unrelated language-specific Worldwide listings. Click "+ Include worldwide" anytime to include open global roles too.',
+    q: 'How does the Country vs Worldwide filter work?',
+    a: 'When you choose a specific country (such as United States, India, Germany, or Indonesia), EvaloraHub defaults to strict country matching so your list stays relevant without unrelated Worldwide language roles. Click "+ Include worldwide" anytime to include global roles too.',
   },
   {
-    q: 'How do daily new-project email alerts work?',
-    a: 'Sign in with Google or email, click Alerts in the top bar, switch the toggle on, and pick your preferred country, role, or platform. Whenever our daily scrape discovers newly added roles matching your filters, we send you one concise daily digest email — no spam.',
+    q: 'How do daily and weekly email alerts work?',
+    a: 'Sign in with Google or email, pick Daily or Weekly in the "Get new roles by email" card, and optionally set your country, role, or platform filters. Whenever matching new roles appear, we email you one crisp digest.',
   },
   {
-    q: 'How is my application status ("Applied" / "In process") saved?',
-    a: 'Without signing in, marks are saved locally in your browser. Once you sign in with Google or email, your existing local marks merge automatically into your account and stay synced across desktop and mobile.',
+    q: 'How is my application status ("Applied" / "In process") stored?',
+    a: 'Before signing in, marks are saved locally in your browser. After signing in with Google or email, your existing local marks merge automatically into your account and stay synced across all your devices.',
   },
   {
-    q: 'Why do some projects not show a pay rate?',
-    a: 'We only display pay rates that the original platform publishes publicly. Some platforms share exact compensation only after onboarding or adjust rates dynamically by country of residence.',
+    q: 'Why do some roles not display a pay rate?',
+    a: 'We only show pay rates published openly on the source platform. Some platforms share rates after screening or adjust hourly rates dynamically by country of residence.',
   },
   {
-    q: 'How can I stay safe and avoid scams in AI training work?',
-    a: 'Legitimate AI training platforms never ask you to pay an upfront fee, buy gift cards, or share bank login credentials. Always check the domain of the apply link and verify official communications before submitting ID documents.',
+    q: 'How can I avoid scams in AI training work?',
+    a: 'Legitimate AI training platforms never ask for upfront fees, gift cards, or bank logins. Always double-check the domain of the apply link before sharing personal or tax details.',
   },
   {
-    q: 'Can I share a filtered search link with others?',
-    a: 'Yes — every active filter (search term, country, platform, role, sort order, and tab) automatically syncs to the page URL. Simply copy the address bar to share that exact view.',
+    q: 'Can I share a filtered view with friends or a community?',
+    a: 'Yes — every active filter, sort order, and tab syncs directly to the page URL. Copy the address bar to share that exact filtered list.',
   },
 ];
 
@@ -48,14 +48,15 @@ export default function FaqTab({ onGoProjects }) {
     <section className="tab-section faq-wrap" aria-label="Frequently asked questions">
       <div className="section-bar">
         <div>
+          <p className="eyebrow">HELP CENTER</p>
           <h2 className="section-title">Frequently Asked Questions</h2>
           <p className="section-sub">
-            Everything you need to know about how The AITrainer works, filtering by country, and setting up daily email digests.
+            How EvaloraHub works, how we keep country filters accurate, and how daily/weekly alerts run.
           </p>
         </div>
         {onGoProjects ? (
           <button type="button" className="btn btn-sm" onClick={onGoProjects}>
-            Browse open projects →
+            Browse roles →
           </button>
         ) : null}
       </div>

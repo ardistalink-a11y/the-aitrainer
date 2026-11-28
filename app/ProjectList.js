@@ -2,10 +2,11 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { supabase } from '../lib/supabase';
+import { EvaloraWordmark } from './EvaloraLogo';
 import NewsTab from './NewsTab';
 import FaqTab from './FaqTab';
 
-const PAGE = 24;
+const PAGE = 30;
 const KEY = 'digestai.marks';
 const NEW_WINDOW_MS = 48 * 3600 * 1000;
 const DATE_FMT = new Intl.DateTimeFormat('en-US', {
@@ -34,17 +35,6 @@ const ROLES = {
   'Domain Expert': ['expert', 'finance', 'legal', 'medical', 'math', 'physics', 'chemistry', 'biology'],
   'Operations & Coordination': ['coordinator', 'operations', 'manager'],
 };
-
-const PLATFORM_COLORS = [
-  '#f43f5e',
-  '#38bdf8',
-  '#a78bfa',
-  '#34d399',
-  '#fbbf24',
-  '#22d3ee',
-  '#fb7185',
-  '#818cf8',
-];
 
 const TZ_COUNTRY_HINTS = {
   'Asia/Jakarta': 'ID',
@@ -84,12 +74,6 @@ function detectVisitorCountry() {
   return null;
 }
 
-function platformColor(name) {
-  let hash = 0;
-  for (const ch of String(name || '')) hash = (hash * 31 + ch.charCodeAt(0)) >>> 0;
-  return PLATFORM_COLORS[hash % PLATFORM_COLORS.length];
-}
-
 function countryLabel(code) {
   try {
     return REGION_NAMES?.of(code) || code;
@@ -111,7 +95,7 @@ function formatProjectLocation(project, selectedCountry) {
     /\b(?:world\s*wide|global|anywhere|all\s+countries)\b/i.test(raw) ||
     /Andorra.*United Arab Emirates.*Afghanistan/i.test(raw)
   ) {
-    return isRemote ? 'Worldwide (Remote)' : 'Worldwide';
+    return isRemote ? 'Remote · Worldwide' : 'Worldwide';
   }
 
   if (
@@ -121,18 +105,18 @@ function formatProjectLocation(project, selectedCountry) {
     codes.includes(selectedCountry)
   ) {
     const selectedName = countryLabel(selectedCountry);
-    if (codes.length > 4) {
-      return `${selectedName} · +${codes.length - 1} other countries${isRemote ? ' (Remote)' : ''}`;
+    if (codes.length > 3) {
+      return `${selectedName} · +${codes.length - 1} countries${isRemote ? ' · Remote' : ''}`;
     }
     if (codes.length > 1 && !raw.toLowerCase().includes(selectedName.toLowerCase())) {
       const others = codes
         .filter((c) => c !== selectedCountry)
         .map((c) => countryLabel(c));
-      return `${[selectedName, ...others].join(' · ')}${isRemote ? ' (Remote)' : ''}`;
+      return `${[selectedName, ...others].join(' · ')}${isRemote ? ' · Remote' : ''}`;
     }
   }
 
-  if (!raw) return '';
+  if (!raw) return isRemote ? 'Remote' : '';
   const seen = new Set();
   const parts = [];
   for (const piece of raw.split(/\s*\/\s*|\s*;\s*|\s*\|\s*|\s*•\s*|\s*[\r\n]+\s*/)) {
@@ -143,11 +127,12 @@ function formatProjectLocation(project, selectedCountry) {
     seen.add(key);
     parts.push(cleanPart);
   }
-  if (!parts.length) return '';
-  if (parts.length > 5) {
-    return `${parts.slice(0, 4).join(' · ')} +${parts.length - 4} more`;
-  }
-  return parts.join(' · ');
+  if (!parts.length) return isRemote ? 'Remote' : '';
+  const joined = parts.length > 4
+    ? `${parts.slice(0, 3).join(' · ')} +${parts.length - 3} more`
+    : parts.join(' · ');
+  if (isRemote && !/\bremote\b/i.test(joined)) return `Remote · ${joined}`;
+  return joined;
 }
 
 function formatPay(value) {
@@ -158,18 +143,11 @@ function formatPay(value) {
   return text
     .replace(/\bUSD\s*\$/gi, '$')
     .replace(/\s*-to-\s*/gi, '–')
-    .replace(/\s*(?:per|\/)\s*(?:hour|hr)\b/gi, ' / hr')
+    .replace(/\s*(?:per|\/)\s*(?:hour|hr)\b/gi, '/hr')
+    .replace(/\s*(?:per|\/)\s*month\b/gi, '/mo')
+    .replace(/\s*(?:per|\/)\s*year\b/gi, '/yr')
+    .replace(/\s*\/\s*/g, '/')
     .trim();
-}
-
-function formatWorkMode(mode) {
-  if (!mode) return '';
-  const clean = String(mode).trim().toLowerCase();
-  if (!clean || clean === 'unspecified') return '';
-  if (clean === 'remote') return 'Remote';
-  if (clean === 'hybrid') return 'Hybrid';
-  if (clean === 'onsite' || clean === 'on-site') return 'On-site';
-  return mode.charAt(0).toUpperCase() + mode.slice(1);
 }
 
 function isNewProject(createdAt) {
@@ -212,29 +190,11 @@ function SearchIcon() {
   );
 }
 
-function PinIcon() {
-  return (
-    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z" />
-      <circle cx="12" cy="10" r="3" />
-    </svg>
-  );
-}
-
 function BellIcon() {
   return (
-    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
       <path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9" />
       <path d="M10.3 21a1.94 1.94 0 0 0 3.4 0" />
-    </svg>
-  );
-}
-
-function ArrowUpRightIcon() {
-  return (
-    <svg className="ext-arrow" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <path d="M7 17 17 7" />
-      <path d="M7 7h10v10" />
     </svg>
   );
 }
@@ -265,6 +225,7 @@ export default function ProjectList() {
   const [rows, setRows] = useState([]);
   const [count, setCount] = useState(0);
   const [totalOpen, setTotalOpen] = useState(null);
+  const [latestSeenDate, setLatestSeenDate] = useState(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
 
@@ -277,18 +238,21 @@ export default function ProjectList() {
   const [busy, setBusy] = useState(false);
   const [syncMsg, setSyncMsg] = useState('');
 
-  // Email alert preferences
-  const [showAlerts, setShowAlerts] = useState(false);
+  // Inline Email Alert Card state
+  const [showAlertFilters, setShowAlertFilters] = useState(false);
   const [alertLoading, setAlertLoading] = useState(false);
   const [alertSaving, setAlertSaving] = useState(false);
   const [alertEnabled, setAlertEnabled] = useState(false);
+  const [alertFrequency, setAlertFrequency] = useState('daily');
   const [alertCountry, setAlertCountry] = useState('all');
   const [alertRole, setAlertRole] = useState('');
   const [alertPlatform, setAlertPlatform] = useState('');
   const [alertMsg, setAlertMsg] = useState('');
+  const [guestAlertEmail, setGuestAlertEmail] = useState('');
 
   const marksRef = useRef({});
   const reqId = useRef(0);
+  const alertCardRef = useRef(null);
   const userId = user?.id ?? null;
   const totalPages = Math.max(1, Math.ceil(count / PAGE));
 
@@ -314,13 +278,13 @@ export default function ProjectList() {
       sortBy !== 'last_seen'
   );
 
-  // Hydrate initial filters & tab from URL query params + detect visitor's local country
+  // Hydrate filters & tab from URL
   useEffect(() => {
     setVisitorCountry(detectVisitorCountry());
     const params = new URLSearchParams(window.location.search);
     const t = params.get('tab');
     if (t === 'news' || t === 'faq' || t === 'projects') setActiveTab(t);
-    if (params.get('alerts') === '1') setShowAlerts(true);
+    if (params.get('alerts') === '1') setShowAlertFilters(true);
 
     const pq = params.get('q');
     if (pq) {
@@ -335,7 +299,7 @@ export default function ProjectList() {
     const pr = params.get('role');
     if (pr && ROLES[pr]) setRole(pr);
     const ps = params.get('sort');
-    if (ps === 'created_at' || ps === 'last_seen') setSortBy(ps);
+    if (ps === 'created_at' || ps === 'last_seen' || ps === 'pay') setSortBy(ps);
     if (params.get('new') === '1') setOnlyNew(true);
     if (params.get('pay') === '1') setOnlyWithPay(true);
     if (params.get('remote') === '1') setOnlyRemote(true);
@@ -344,7 +308,7 @@ export default function ProjectList() {
     setUrlHydrated(true);
   }, []);
 
-  // Sync active tab & filters back to URL for easy global sharing
+  // Sync filters & tab back to URL
   useEffect(() => {
     if (!urlHydrated) return;
     if (window.location.search.includes('code=') || window.location.hash.includes('access_token=')) return;
@@ -381,21 +345,24 @@ export default function ProjectList() {
     showClosed,
   ]);
 
-  // Load filter options + total open count
+  // Load filter lists + total open count + latest update timestamp
   useEffect(() => {
     if (!supabase) return;
     let cancelled = false;
     (async () => {
-      const [platRes, countryRes, openCountRes] = await Promise.all([
+      const [platRes, countryRes, openCountRes, latestRes] = await Promise.all([
         supabase.from('platform_list').select('platform').order('platform'),
         supabase.from('available_countries').select('code'),
         supabase.from('projects').select('id', { count: 'exact', head: true }).eq('status', 'open'),
+        supabase.from('projects').select('last_seen').eq('status', 'open').order('last_seen', { ascending: false }).limit(1),
       ]);
 
       if (!cancelled && !openCountRes.error && typeof openCountRes.count === 'number') {
         setTotalOpen(openCountRes.count);
       }
-
+      if (!cancelled && !latestRes.error && latestRes.data?.[0]?.last_seen) {
+        setLatestSeenDate(latestRes.data[0].last_seen);
+      }
       if (!cancelled && !platRes.error && platRes.data) {
         setPlatforms(
           platRes.data
@@ -403,7 +370,6 @@ export default function ProjectList() {
             .filter((p) => p && !/^Contoh Platform/i.test(p))
         );
       }
-
       if (!countryRes.error && countryRes.data) {
         if (!cancelled) setCountries(countryRes.data.map((r) => r.code).filter(Boolean));
         return;
@@ -427,7 +393,7 @@ export default function ProjectList() {
     };
   }, []);
 
-  // Auth session & OAuth error handling
+  // Auth session
   useEffect(() => {
     if (!supabase) return;
     const params = new URLSearchParams(window.location.search);
@@ -454,7 +420,7 @@ export default function ProjectList() {
     return () => data.subscription.unsubscribe();
   }, []);
 
-  // Load saved email alert preferences
+  // Load saved email alert preferences (gracefully supports optional frequency column)
   useEffect(() => {
     if (!authChecked || !supabase || !userId) {
       setAlertEnabled(false);
@@ -463,18 +429,26 @@ export default function ProjectList() {
     let cancelled = false;
     (async () => {
       setAlertLoading(true);
-      const { data, error: err } = await supabase
+      let res = await supabase
         .from('email_alerts')
-        .select('enabled, country_code, role, platform')
+        .select('enabled, country_code, role, platform, frequency')
         .eq('user_id', userId)
         .maybeSingle();
+      if (res.error && /frequency/i.test(res.error.message || '')) {
+        res = await supabase
+          .from('email_alerts')
+          .select('enabled, country_code, role, platform')
+          .eq('user_id', userId)
+          .maybeSingle();
+      }
       if (cancelled) return;
       setAlertLoading(false);
-      if (!err && data) {
-        setAlertEnabled(Boolean(data.enabled));
-        setAlertCountry(data.country_code || 'all');
-        setAlertRole(data.role || '');
-        setAlertPlatform(data.platform || '');
+      if (!res.error && res.data) {
+        setAlertEnabled(Boolean(res.data.enabled));
+        setAlertFrequency(res.data.frequency === 'weekly' ? 'weekly' : 'daily');
+        setAlertCountry(res.data.country_code || 'all');
+        setAlertRole(res.data.role || '');
+        setAlertPlatform(res.data.platform || '');
       }
     })();
     return () => {
@@ -482,7 +456,7 @@ export default function ProjectList() {
     };
   }, [authChecked, userId]);
 
-  // Load application marks
+  // Load marks
   useEffect(() => {
     if (!authChecked || !supabase) return;
     let cancelled = false;
@@ -539,10 +513,17 @@ export default function ProjectList() {
 
     let qy = supabase
       .from('projects')
-      .select('*', { count: 'exact' })
-      .order(sortBy, { ascending: false })
-      .order('id')
-      .range(offset, offset + PAGE - 1);
+      .select('*', { count: 'exact' });
+
+    if (sortBy === 'pay') {
+      qy = qy
+        .order('pay', { ascending: false, nullsFirst: false })
+        .order('last_seen', { ascending: false })
+        .order('id');
+    } else {
+      qy = qy.order(sortBy, { ascending: false }).order('id');
+    }
+    qy = qy.range(offset, offset + PAGE - 1);
 
     if (!showClosed) qy = qy.eq('status', 'open');
     if (platform) qy = qy.eq('platform', platform);
@@ -695,40 +676,57 @@ export default function ProjectList() {
     setPassword('');
   }
 
-  async function saveAlertSettings(e) {
-    e.preventDefault();
-    if (!userId || !user?.email) return;
-    setAlertSaving(true);
-    setAlertMsg('');
-    const { error: err } = await supabase.from('email_alerts').upsert(
-      {
-        user_id: userId,
-        email: user.email,
-        enabled: alertEnabled,
-        country_code: alertCountry,
-        role: alertRole,
-        platform: alertPlatform,
-        updated_at: new Date().toISOString(),
-      },
-      { onConflict: 'user_id' }
-    );
-    setAlertSaving(false);
-    if (err) {
-      setAlertMsg('Could not save alert settings: ' + err.message);
+  async function saveAlertSettings(e, overrideEnabled) {
+    if (e) e.preventDefault();
+    if (!userId || !user?.email) {
+      if (guestAlertEmail.trim()) setEmail(guestAlertEmail.trim());
+      setShowAuth(true);
+      setAuthMsg('Sign in with Google or email to activate job alerts.');
       return;
     }
+    const nextEnabled = typeof overrideEnabled === 'boolean' ? overrideEnabled : true;
+    setAlertSaving(true);
+    setAlertMsg('');
+    const basePayload = {
+      user_id: userId,
+      email: user.email,
+      enabled: nextEnabled,
+      country_code: alertCountry,
+      role: alertRole,
+      platform: alertPlatform,
+      updated_at: new Date().toISOString(),
+    };
+    let res = await supabase
+      .from('email_alerts')
+      .upsert({ ...basePayload, frequency: alertFrequency }, { onConflict: 'user_id' });
+    if (res.error && /frequency/i.test(res.error.message || '')) {
+      res = await supabase.from('email_alerts').upsert(basePayload, { onConflict: 'user_id' });
+    }
+    setAlertSaving(false);
+    if (res.error) {
+      setAlertMsg('Could not save alert: ' + res.error.message);
+      return;
+    }
+    setAlertEnabled(nextEnabled);
     setAlertMsg(
-      alertEnabled
-        ? `Daily digest active for ${user.email}.`
+      nextEnabled
+        ? `${alertFrequency === 'weekly' ? 'Weekly' : 'Daily'} digest active for ${user.email}.`
         : 'Email alerts paused.'
     );
+  }
+
+  function scrollToAlerts() {
+    setActiveTab('projects');
+    setShowAlertFilters(true);
+    setTimeout(() => {
+      alertCardRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }, 60);
   }
 
   function applyCurrentFiltersToAlert() {
     setAlertCountry(country);
     setAlertRole(role);
     setAlertPlatform(platform);
-    setAlertEnabled(true);
     setAlertMsg('');
   }
 
@@ -738,26 +736,24 @@ export default function ProjectList() {
 
   return (
     <>
-      <nav className="topbar">
-        <div className="wrap topbar-inner">
+      {/* Floating Pill Navbar */}
+      <div className="pill-nav-wrap">
+        <nav className="pill-nav" aria-label="Primary navigation">
           <a
             href="/"
-            className="brand-lockup"
+            className="brand-link"
             onClick={(e) => {
               e.preventDefault();
               setActiveTab('projects');
               resetFilters();
             }}
           >
-            <span className="brand-mark" aria-hidden="true">AI</span>
-            <span className="brand-word">
-              The <span>AI</span>Trainer
-            </span>
+            <EvaloraWordmark size={25} />
           </a>
 
-          <div className="nav-tabs" role="tablist" aria-label="Main sections">
+          <div className="pill-tabs" role="tablist" aria-label="Main sections">
             {[
-              ['projects', 'Projects'],
+              ['projects', 'Jobs'],
               ['news', 'News'],
               ['faq', 'FAQ'],
             ].map(([key, label]) => (
@@ -766,7 +762,7 @@ export default function ProjectList() {
                 type="button"
                 role="tab"
                 aria-selected={activeTab === key}
-                className={`nav-tab${activeTab === key ? ' active' : ''}`}
+                className={`pill-tab${activeTab === key ? ' active' : ''}`}
                 onClick={() => setActiveTab(key)}
               >
                 {label}
@@ -774,20 +770,16 @@ export default function ProjectList() {
             ))}
           </div>
 
-          <div className="nav-right">
+          <div className="pill-actions">
             {user ? (
               <>
                 <button
                   type="button"
-                  className={`btn btn-sm nav-alert-btn${alertEnabled ? ' alert-on' : ''}`}
-                  onClick={() => {
-                    setShowAlerts((v) => !v);
-                    setAlertMsg('');
-                  }}
+                  className={`nav-alert-pill${alertEnabled ? ' on' : ''}`}
+                  onClick={scrollToAlerts}
                 >
                   <BellIcon />
-                  <span>Alerts</span>
-                  <span className={`dot${alertEnabled ? ' on' : ''}`} aria-hidden="true" />
+                  <span>{alertEnabled ? 'Alerts ON' : 'Alerts'}</span>
                 </button>
                 <span className="user-pill" title={user.email}>
                   {avatarUrl ? (
@@ -799,11 +791,8 @@ export default function ProjectList() {
                 </span>
                 <button
                   type="button"
-                  className="btn btn-ghost btn-sm"
-                  onClick={() => {
-                    setShowAlerts(false);
-                    supabase?.auth.signOut();
-                  }}
+                  className="nav-text-btn"
+                  onClick={() => supabase?.auth.signOut()}
                 >
                   Sign out
                 </button>
@@ -812,32 +801,44 @@ export default function ProjectList() {
               <>
                 <button
                   type="button"
-                  className="btn btn-sm google-btn"
-                  disabled={busy || !supabase}
-                  onClick={signInWithGoogle}
-                >
-                  <GoogleIcon />
-                  <span>Sign in</span>
-                </button>
-                <button
-                  type="button"
-                  className="btn btn-ghost btn-sm"
+                  className="nav-text-btn"
                   onClick={() => {
                     setShowAuth((v) => !v);
                     setAuthMsg('');
                   }}
                 >
-                  {showAuth ? 'Close' : 'Email'}
+                  Sign in
+                </button>
+                <button
+                  type="button"
+                  className="nav-cta"
+                  disabled={busy || !supabase}
+                  onClick={signInWithGoogle}
+                >
+                  <GoogleIcon />
+                  <span>Get Started →</span>
                 </button>
               </>
             )}
           </div>
-        </div>
-      </nav>
+        </nav>
+      </div>
 
       <main className="wrap main-content">
         {!user && (showAuth || authMsg) ? (
           <div className="drawer">
+            <div className="drawer-top">
+              <button
+                type="button"
+                className="btn google-btn"
+                disabled={busy || !supabase}
+                onClick={signInWithGoogle}
+              >
+                <GoogleIcon />
+                <span>Continue with Google</span>
+              </button>
+              <span className="drawer-or">or sign in with email</span>
+            </div>
             <form
               className="auth-form"
               onSubmit={(e) => {
@@ -849,7 +850,7 @@ export default function ProjectList() {
                 type="email"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                placeholder="Email address"
+                placeholder="you@example.com"
                 autoComplete="email"
                 required
               />
@@ -862,11 +863,11 @@ export default function ProjectList() {
                 minLength={6}
                 required
               />
-              <button className="btn primary" type="submit" disabled={busy}>
+              <button className="btn btn-brand" type="submit" disabled={busy}>
                 Sign in
               </button>
               <button className="btn" type="button" disabled={busy} onClick={() => submitAuth('signup')}>
-                Create account
+                Sign up
               </button>
             </form>
             {authMsg ? <p className="msg">{authMsg}</p> : null}
@@ -875,99 +876,27 @@ export default function ProjectList() {
 
         {syncMsg ? <p className="msg standalone-msg">{syncMsg}</p> : null}
 
-        {user && showAlerts ? (
-          <form className="alert-panel" onSubmit={saveAlertSettings}>
-            <div className="alert-head">
-              <div>
-                <h3>Daily New-Project Email Digest</h3>
-                <p>
-                  Sent once a day to <strong>{user.email}</strong> whenever newly scraped roles match your filters.
-                </p>
-              </div>
-              <label className="switch">
-                <input
-                  type="checkbox"
-                  checked={alertEnabled}
-                  onChange={(e) => {
-                    setAlertEnabled(e.target.checked);
-                    setAlertMsg('');
-                  }}
-                  disabled={alertLoading}
-                />
-                <span className="switch-track" aria-hidden="true" />
-                <span className="switch-label">{alertEnabled ? 'Active' : 'Paused'}</span>
-              </label>
-            </div>
-
-            <div className="alert-grid">
-              <label>
-                <span>Country</span>
-                <select value={alertCountry} onChange={(e) => setAlertCountry(e.target.value)}>
-                  <option value="all">All countries</option>
-                  <option value="worldwide">Worldwide only</option>
-                  {sortedCountries.map((c) => (
-                    <option key={c.code} value={c.code}>
-                      {c.label}
-                    </option>
-                  ))}
-                </select>
-              </label>
-
-              <label>
-                <span>Role</span>
-                <select value={alertRole} onChange={(e) => setAlertRole(e.target.value)}>
-                  <option value="">All roles</option>
-                  {Object.keys(ROLES).map((r) => (
-                    <option key={r} value={r}>
-                      {r}
-                    </option>
-                  ))}
-                </select>
-              </label>
-
-              <label>
-                <span>Platform</span>
-                <select value={alertPlatform} onChange={(e) => setAlertPlatform(e.target.value)}>
-                  <option value="">All platforms</option>
-                  {platforms.map((pl) => (
-                    <option key={pl} value={pl}>
-                      {pl}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            </div>
-
-            <div className="alert-foot">
-              <button type="button" className="btn btn-sm" onClick={applyCurrentFiltersToAlert}>
-                Copy current board filters
-              </button>
-              <div className="alert-foot-right">
-                {alertMsg ? <span className="alert-status">{alertMsg}</span> : null}
-                <button type="submit" className="btn primary btn-sm" disabled={alertSaving || alertLoading}>
-                  {alertSaving ? 'Saving…' : 'Save preferences'}
-                </button>
-              </div>
-            </div>
-          </form>
-        ) : null}
-
         {activeTab === 'news' ? (
           <NewsTab />
         ) : activeTab === 'faq' ? (
           <FaqTab onGoProjects={() => setActiveTab('projects')} />
         ) : (
           <>
+            {/* Editorial Hero */}
             <header className="hero">
-              <div className="hero-badge">
-                <span className="pulse" aria-hidden="true" />
-                Updated daily · {totalOpen != null ? `${totalOpen.toLocaleString('en-US')} open roles` : 'Live board'} · {platforms.length || 16} platforms
+              <div className="hero-eyebrow">
+                <span className="eyebrow-dot" aria-hidden="true" />
+                <span>LIVE JOB BOARD</span>
               </div>
               <h1 className="hero-title">
-                AI training &amp; RLHF projects, <span>curated globally.</span>
+                AI Evaluator &amp; Data
+                <br />
+                Training Jobs
               </h1>
               <p className="hero-lede">
-                Browse open annotation, coding, evaluation, and domain-expert projects across leading AI platforms. Filter cleanly by country, track applications, and get daily digests.
+                Real remote openings for AI evaluators, data annotators, and domain experts — refreshed
+                daily from {platforms.length || 16} platforms with public listings. EvaloraHub is
+                independent of these platforms.
               </p>
             </header>
 
@@ -975,54 +904,202 @@ export default function ProjectList() {
               <p className="notice">Supabase environment variables are not set.</p>
             ) : (
               <>
-                <section className="command-bar" aria-label="Search and filters">
-                  <div className="search-row">
-                    <div className="search-wrap">
-                      <SearchIcon />
+                {/* Inline Email Alerts Card (matching reference) */}
+                <form className="inline-alert-card" ref={alertCardRef} onSubmit={saveAlertSettings}>
+                  <div className="inline-alert-head">
+                    <div className="inline-alert-title">
+                      <BellIcon />
+                      <span>Get new roles by email</span>
+                      {user && alertEnabled ? <span className="status-chip-on">Active</span> : null}
+                    </div>
+                    <div className="freq-toggle" role="group" aria-label="Digest frequency">
+                      <button
+                        type="button"
+                        className={alertFrequency === 'weekly' ? 'on' : ''}
+                        onClick={() => {
+                          setAlertFrequency('weekly');
+                          setAlertMsg('');
+                        }}
+                      >
+                        Weekly
+                      </button>
+                      <button
+                        type="button"
+                        className={alertFrequency === 'daily' ? 'on' : ''}
+                        onClick={() => {
+                          setAlertFrequency('daily');
+                          setAlertMsg('');
+                        }}
+                      >
+                        Daily
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="inline-alert-row">
+                    {user ? (
                       <input
-                        type="search"
-                        value={q}
-                        onChange={(e) => setQ(e.target.value)}
-                        placeholder="Search roles, skills, languages, platforms…"
-                        aria-label="Search projects"
+                        type="email"
+                        value={user.email || ''}
+                        readOnly
+                        className="alert-email-input readonly"
+                        aria-label="Your account email"
                       />
-                      {q ? (
-                        <button type="button" className="clear-search" onClick={() => setQ('')} aria-label="Clear search">
-                          ×
-                        </button>
-                      ) : null}
+                    ) : (
+                      <input
+                        type="email"
+                        value={guestAlertEmail}
+                        onChange={(e) => setGuestAlertEmail(e.target.value)}
+                        placeholder="you@example.com"
+                        className="alert-email-input"
+                        aria-label="Email address for job alerts"
+                      />
+                    )}
+                    <button
+                      type="submit"
+                      className="btn-brand-pill"
+                      disabled={alertSaving || alertLoading}
+                    >
+                      {alertSaving
+                        ? 'Saving…'
+                        : user && alertEnabled
+                          ? 'Update alert'
+                          : 'Email me new roles'}
+                    </button>
+                    {user && alertEnabled ? (
+                      <button
+                        type="button"
+                        className="btn btn-sm"
+                        disabled={alertSaving}
+                        onClick={() => saveAlertSettings(null, false)}
+                      >
+                        Pause
+                      </button>
+                    ) : null}
+                  </div>
+
+                  <div className="inline-alert-sub">
+                    <button
+                      type="button"
+                      className="filter-toggle-link"
+                      onClick={() => setShowAlertFilters((v) => !v)}
+                    >
+                      Filter by country, role, or platform (optional) {showAlertFilters ? '▴' : '▾'}
+                    </button>
+                    {alertMsg ? <span className="alert-status">{alertMsg}</span> : null}
+                  </div>
+
+                  {showAlertFilters ? (
+                    <div className="alert-filters-box">
+                      <div className="alert-grid">
+                        <label>
+                          <span>Country</span>
+                          <select value={alertCountry} onChange={(e) => setAlertCountry(e.target.value)}>
+                            <option value="all">All countries</option>
+                            <option value="worldwide">Worldwide only</option>
+                            {sortedCountries.map((c) => (
+                              <option key={c.code} value={c.code}>
+                                {c.label}
+                              </option>
+                            ))}
+                          </select>
+                        </label>
+                        <label>
+                          <span>Role</span>
+                          <select value={alertRole} onChange={(e) => setAlertRole(e.target.value)}>
+                            <option value="">All roles</option>
+                            {Object.keys(ROLES).map((r) => (
+                              <option key={r} value={r}>
+                                {r}
+                              </option>
+                            ))}
+                          </select>
+                        </label>
+                        <label>
+                          <span>Platform</span>
+                          <select value={alertPlatform} onChange={(e) => setAlertPlatform(e.target.value)}>
+                            <option value="">All platforms</option>
+                            {platforms.map((pl) => (
+                              <option key={pl} value={pl}>
+                                {pl}
+                              </option>
+                            ))}
+                          </select>
+                        </label>
+                      </div>
+                      <button type="button" className="copy-filters-link" onClick={applyCurrentFiltersToAlert}>
+                        Use current board filters
+                      </button>
+                    </div>
+                  ) : null}
+
+                  <p className="inline-alert-note">
+                    Job alerts only. We never share your email, and you can pause anytime in one click.
+                  </p>
+                </form>
+
+                {/* Compact Filter Toolbar */}
+                <section className="filter-shell" aria-label="Search and filters">
+                  <div className="search-wrap">
+                    <SearchIcon />
+                    <input
+                      type="search"
+                      value={q}
+                      onChange={(e) => setQ(e.target.value)}
+                      placeholder="Search roles, skills, platforms, or countries…"
+                      aria-label="Search projects"
+                    />
+                    {q ? (
+                      <button type="button" className="clear-search" onClick={() => setQ('')} aria-label="Clear search">
+                        ×
+                      </button>
+                    ) : null}
+                  </div>
+
+                  <div className="filter-controls-row">
+                    <div className="filter-pills">
+                      <select value={platform} onChange={(e) => change(setPlatform)(e.target.value)} aria-label="Filter by platform">
+                        <option value="">Platform: All</option>
+                        {platforms.map((pl) => (
+                          <option key={pl} value={pl}>
+                            {pl}
+                          </option>
+                        ))}
+                      </select>
+
+                      <select value={country} onChange={(e) => selectCountry(e.target.value)} aria-label="Filter by country">
+                        <option value="all">Open to: All</option>
+                        {sortedCountries.length ? <option value="worldwide">Worldwide only</option> : null}
+                        {sortedCountries.map((c) => (
+                          <option key={c.code} value={c.code}>
+                            {c.label}
+                          </option>
+                        ))}
+                      </select>
+
+                      <select value={role} onChange={(e) => change(setRole)(e.target.value)} aria-label="Filter by role">
+                        <option value="">Field: All</option>
+                        {Object.keys(ROLES).map((r) => (
+                          <option key={r}>{r}</option>
+                        ))}
+                      </select>
+
+                      <select value={mine} onChange={(e) => change(setMine)(e.target.value)} aria-label="Filter by application status">
+                        <option value="all">Status: All</option>
+                        <option value="none">Not applied</option>
+                        <option value="applied">Applied</option>
+                        <option value="process">In process</option>
+                      </select>
                     </div>
 
-                    <select value={country} onChange={(e) => selectCountry(e.target.value)} aria-label="Filter by country">
-                      <option value="all">All countries</option>
-                      {sortedCountries.length ? <option value="worldwide">Worldwide only</option> : null}
-                      {sortedCountries.map((c) => (
-                        <option key={c.code} value={c.code}>
-                          {c.label}
-                        </option>
-                      ))}
-                    </select>
-
-                    <select value={platform} onChange={(e) => change(setPlatform)(e.target.value)} aria-label="Filter by platform">
-                      <option value="">All platforms</option>
-                      {platforms.map((pl) => (
-                        <option key={pl} value={pl}>
-                          {pl}
-                        </option>
-                      ))}
-                    </select>
-
-                    <select value={role} onChange={(e) => change(setRole)(e.target.value)} aria-label="Filter by role">
-                      <option value="">All roles</option>
-                      {Object.keys(ROLES).map((r) => (
-                        <option key={r}>{r}</option>
-                      ))}
-                    </select>
-
-                    <select value={sortBy} onChange={(e) => change(setSortBy)(e.target.value)} aria-label="Sort projects">
-                      <option value="last_seen">Recently verified</option>
-                      <option value="created_at">Newest added</option>
-                    </select>
+                    <div className="sort-wrap">
+                      <span className="sort-label">SORT</span>
+                      <select value={sortBy} onChange={(e) => change(setSortBy)(e.target.value)} aria-label="Sort projects">
+                        <option value="last_seen">Recently verified</option>
+                        <option value="created_at">Newest added</option>
+                        <option value="pay">Listed pay first</option>
+                      </select>
+                    </div>
                   </div>
 
                   <div className="quick-row">
@@ -1050,7 +1127,6 @@ export default function ProjectList() {
                           type="button"
                           className={`qchip qchip-ww${includeWorldwide ? ' active' : ''}`}
                           onClick={() => change(setIncludeWorldwide)(!includeWorldwide)}
-                          title="Also show Worldwide projects open to all countries"
                         >
                           {includeWorldwide ? '✓ Including worldwide' : '+ Include worldwide'}
                         </button>
@@ -1069,7 +1145,7 @@ export default function ProjectList() {
                         className={`qchip${onlyWithPay ? ' active' : ''}`}
                         onClick={() => change(setOnlyWithPay)(!onlyWithPay)}
                       >
-                        Has pay rate
+                        Pay listed
                       </button>
 
                       <button
@@ -1079,18 +1155,6 @@ export default function ProjectList() {
                       >
                         Remote
                       </button>
-
-                      <select
-                        className="inline-select"
-                        value={mine}
-                        onChange={(e) => change(setMine)(e.target.value)}
-                        aria-label="Filter by application status"
-                      >
-                        <option value="all">Status: All</option>
-                        <option value="none">Not applied</option>
-                        <option value="applied">Applied</option>
-                        <option value="process">In process</option>
-                      </select>
 
                       <label className="check-chip">
                         <input
@@ -1102,119 +1166,111 @@ export default function ProjectList() {
                       </label>
                     </div>
 
-                    <div className="meta-right">
-                      {hasActiveFilters ? (
-                        <button type="button" className="reset-btn" onClick={resetFilters}>
-                          Reset
-                        </button>
-                      ) : null}
-                      <span className="count" aria-live="polite">
-                        {loading && rows.length === 0
-                          ? 'Loading…'
-                          : `${count.toLocaleString('en-US')} project${count === 1 ? '' : 's'}`}
-                      </span>
-                    </div>
+                    {hasActiveFilters ? (
+                      <button type="button" className="reset-btn" onClick={resetFilters}>
+                        Reset filters
+                      </button>
+                    ) : null}
                   </div>
                 </section>
 
+                {/* Meta Strip above Board (like reference) */}
+                <div className="board-meta">
+                  <span>
+                    <strong>{loading && rows.length === 0 ? '…' : count.toLocaleString('en-US')}</strong> roles
+                    {totalOpen != null ? ` · ${totalOpen.toLocaleString('en-US')} open across ${platforms.length || 16} platforms` : ''}
+                  </span>
+                  {latestSeenDate ? (
+                    <span className="board-updated">
+                      UPDATED {DATE_FMT.format(new Date(latestSeenDate)).toUpperCase()}
+                    </span>
+                  ) : null}
+                </div>
+
+                {/* 2-Column Clean List Board */}
                 {error ? (
                   <div className="notice">
-                    <strong>Could not load projects:</strong> {error}
+                    <strong>Could not load roles:</strong> {error}
                   </div>
                 ) : loading && rows.length === 0 ? (
-                  <ul className="grid" aria-busy="true" aria-label="Loading projects">
-                    {Array.from({ length: 9 }).map((_, idx) => (
-                      <li key={idx} className="card skeleton-card">
-                        <div className="sk sk-head" />
-                        <div className="sk sk-title" />
-                        <div className="sk sk-title short" />
-                        <div className="sk sk-loc" />
-                        <div className="sk sk-foot" />
-                      </li>
-                    ))}
-                  </ul>
+                  <div className="role-board">
+                    <ul className="role-grid" aria-busy="true">
+                      {Array.from({ length: 12 }).map((_, idx) => (
+                        <li key={idx} className="role-row skeleton-row">
+                          <div className="sk sk-title" />
+                          <div className="sk sk-loc" />
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
                 ) : rows.length === 0 ? (
                   <div className="empty-state">
-                    <h3>No matching projects found</h3>
+                    <h3>No matching roles found</h3>
                     <p>Try broadening your keywords or clearing one of the active filters.</p>
                     {hasActiveFilters ? (
-                      <button type="button" className="btn primary btn-sm" onClick={resetFilters}>
+                      <button type="button" className="btn btn-brand btn-sm" onClick={resetFilters}>
                         Reset filters
                       </button>
                     ) : null}
                   </div>
                 ) : (
-                  <ul className={`grid${loading ? ' grid-dim' : ''}`}>
-                    {rows.map((p) => {
-                      const m = marks[p.id] || 'none';
-                      const closed = p.status !== 'open';
-                      const loc = formatProjectLocation(p, country);
-                      const pay = formatPay(p.pay);
-                      const workMode = formatWorkMode(p.work_mode);
-                      const taskType = p.task_type && p.task_type.length <= 40 ? p.task_type : '';
-                      const showRemoteChip = workMode && !loc.toLowerCase().includes(workMode.toLowerCase());
-                      const fresh = !closed && isNewProject(p.created_at);
+                  <div className={`role-board${loading ? ' grid-dim' : ''}`}>
+                    <ul className="role-grid">
+                      {rows.map((p) => {
+                        const m = marks[p.id] || 'none';
+                        const closed = p.status !== 'open';
+                        const loc = formatProjectLocation(p, country);
+                        const pay = formatPay(p.pay);
+                        const fresh = !closed && isNewProject(p.created_at);
 
-                      return (
-                        <li key={p.id} className={`card${closed ? ' closed' : ''}`}>
-                          <div className="card-head">
-                            <div className="platform-wrap">
-                              <span
-                                className="plat-dot"
-                                style={{ backgroundColor: platformColor(p.platform) }}
-                                aria-hidden="true"
-                              />
-                              <span className="platform">{p.platform}</span>
-                              {fresh ? <span className="new-pill">New</span> : null}
+                        return (
+                          <li key={p.id} className={`role-row${closed ? ' closed' : ''}`}>
+                            <div className="role-main">
+                              <h2 className="role-title">
+                                <a href={p.source_url} target="_blank" rel="noopener noreferrer">
+                                  {p.project_name}
+                                </a>
+                                {fresh ? <span className="new-pill">NEW</span> : null}
+                              </h2>
+                              <p className="role-sub" title={p.raw_location || loc}>
+                                <span className="role-platform">{p.platform}</span>
+                                {loc ? (
+                                  <>
+                                    <span className="sep"> · </span>
+                                    <span>{loc}</span>
+                                  </>
+                                ) : null}
+                              </p>
                             </div>
-                            {pay ? <span className="pay" title={pay}>{pay}</span> : null}
-                          </div>
 
-                          <h2 className="name">
-                            <a href={p.source_url} target="_blank" rel="noopener noreferrer">
-                              <span>{p.project_name}</span>
-                              <ArrowUpRightIcon />
-                            </a>
-                          </h2>
-
-                          {loc ? (
-                            <p className="loc" title={p.raw_location || loc}>
-                              <PinIcon />
-                              <span>{loc}</span>
-                            </p>
-                          ) : null}
-
-                          {showRemoteChip || taskType ? (
-                            <div className="chips">
-                              {showRemoteChip ? <span className="chip-mode">{workMode}</span> : null}
-                              {taskType ? <span>{taskType}</span> : null}
+                            <div className="role-right">
+                              <div className="role-pay-line">
+                                {pay ? <span className="role-pay">{pay}</span> : <span className="role-open-arrow">View</span>}
+                                <span className="row-arrow" aria-hidden="true">↗</span>
+                              </div>
+                              {closed ? (
+                                <span className="badge">Closed</span>
+                              ) : (
+                                <select
+                                  className="mark"
+                                  data-mark={m}
+                                  value={m}
+                                  onChange={(e) => setMark(p.id, e.target.value)}
+                                  aria-label={`Application status: ${p.project_name}`}
+                                >
+                                  {Object.entries(MARKS).map(([k, v]) => (
+                                    <option key={k} value={k}>
+                                      {v}
+                                    </option>
+                                  ))}
+                                </select>
+                              )}
                             </div>
-                          ) : null}
-
-                          <div className="foot-row">
-                            {closed ? (
-                              <span className="badge">Closed</span>
-                            ) : (
-                              <select
-                                className="mark"
-                                data-mark={m}
-                                value={m}
-                                onChange={(e) => setMark(p.id, e.target.value)}
-                                aria-label={`Application status: ${p.project_name}`}
-                              >
-                                {Object.entries(MARKS).map(([k, v]) => (
-                                  <option key={k} value={k}>
-                                    {v}
-                                  </option>
-                                ))}
-                              </select>
-                            )}
-                            {p.last_seen ? <small>Checked {DATE_FMT.format(new Date(p.last_seen))}</small> : null}
-                          </div>
-                        </li>
-                      );
-                    })}
-                  </ul>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  </div>
                 )}
 
                 {totalPages > 1 ? (
