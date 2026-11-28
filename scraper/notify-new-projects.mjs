@@ -37,7 +37,7 @@ function matchesAlert(project, alert) {
     if (project.indonesia_status !== 'worldwide') return false;
   } else if (country !== 'all') {
     const codes = Array.isArray(project.country_codes) ? project.country_codes : [];
-    if (!codes.includes(country) && project.indonesia_status !== 'worldwide') return false;
+    if (!codes.includes(country) || project.indonesia_status === 'worldwide') return false;
   }
 
   if (alert.platform && project.platform !== alert.platform) {

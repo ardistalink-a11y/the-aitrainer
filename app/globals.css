@@ -535,6 +535,17 @@ a:focus-visible, input:focus-visible, select:focus-visible, button:focus-visible
   border-color: var(--accent-border);
   color: var(--accent-dark);
 }
+.qchip-ww {
+  border-style: dashed;
+  border-color: var(--line-strong);
+  background: #fff;
+}
+.qchip-ww.active {
+  border-style: solid;
+  background: #eff6ff;
+  border-color: #bfdbfe;
+  color: #1d4ed8;
+}
 .check-chip {
   display: inline-flex;
   align-items: center;

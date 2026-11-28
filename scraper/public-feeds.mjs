@@ -1,4 +1,5 @@
 import { appendFile } from 'node:fs/promises';
+import countries from 'i18n-iso-countries';
 import {
   ALL_COUNTRY_CODES,
   clean,
@@ -160,10 +161,13 @@ async function scrapeMicro1() {
       if (!title || !sourceUrl) return null;
 
       const locRaw = clean(job.location_type) || 'Remote';
-      const explicitCodes = extractCountryCodes(`${title} ${locRaw}`);
+      const explicitCodes = extractCountryCodes(`${title} ${locRaw}`, { allowWorldwide: false });
       const isGenericRemote = !explicitCodes.length && /\b(?:remote|world\s*wide|global|anywhere)\b/i.test(locRaw);
       const countryCodes = explicitCodes.length ? explicitCodes : (isGenericRemote ? MICRO1_COUNTRIES : []);
-      const displayLoc = explicitCodes.length ? locRaw : 'Worldwide (Remote)';
+      const explicitNames = explicitCodes.map((c) => countries.getName(c, 'en')).filter(Boolean);
+      const displayLoc = explicitNames.length
+        ? `${explicitNames.slice(0, 4).join(' / ')}${explicitNames.length > 4 ? ` +${explicitNames.length - 4} more` : ''} (Remote)`
+        : 'Worldwide (Remote)';
 
       return {
         project_name: title,

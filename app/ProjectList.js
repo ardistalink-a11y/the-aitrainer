@@ -59,13 +59,44 @@ function countryLabel(code) {
   }
 }
 
-function formatLocation(value) {
-  if (!value) return '';
-  const raw = String(value).trim();
-  if (!raw) return '';
-  if (/\b(?:world\s*wide|global|anywhere|all\s+countries)\b/i.test(raw)) {
-    return /\bremote\b/i.test(raw) ? 'Worldwide (Remote)' : 'Worldwide';
+function formatProjectLocation(project, selectedCountry) {
+  const raw = String(project.raw_location || project.country || '').trim();
+  const codes = Array.isArray(project.country_codes) ? project.country_codes : [];
+  const isRemote =
+    /\bremote\b/i.test(raw) ||
+    String(project.work_mode || '').toLowerCase() === 'remote';
+
+  // Selalu rapikan proyek Worldwide (jangan pernah cetak "Andorra / UAE / Afghanistan +245 more")
+  if (
+    project.indonesia_status === 'worldwide' ||
+    codes.length >= 200 ||
+    /\b(?:world\s*wide|global|anywhere|all\s+countries)\b/i.test(raw) ||
+    /Andorra.*United Arab Emirates.*Afghanistan/i.test(raw)
+  ) {
+    return isRemote ? 'Worldwide (Remote)' : 'Worldwide';
   }
+
+  // Saat user memfilter negara tertentu pada proyek multi-negara, taruh negara tsb paling depan
+  if (
+    selectedCountry &&
+    selectedCountry !== 'all' &&
+    selectedCountry !== 'worldwide' &&
+    codes.includes(selectedCountry)
+  ) {
+    const selectedName = countryLabel(selectedCountry);
+    if (codes.length > 4) {
+      return `${selectedName} · +${codes.length - 1} other countries${isRemote ? ' (Remote)' : ''}`;
+    }
+    const visibleRaw = raw.toLowerCase();
+    if (codes.length > 1 && !visibleRaw.includes(selectedName.toLowerCase())) {
+      const others = codes
+        .filter((c) => c !== selectedCountry)
+        .map((c) => countryLabel(c));
+      return `${[selectedName, ...others].join(' · ')}${isRemote ? ' (Remote)' : ''}`;
+    }
+  }
+
+  if (!raw) return '';
   const seen = new Set();
   const parts = [];
   for (const piece of raw.split(/\s*\/\s*|\s*;\s*|\s*\|\s*|\s*•\s*|\s*[\r\n]+\s*/)) {
@@ -181,6 +212,7 @@ export default function ProjectList() {
   const [platforms, setPlatforms] = useState([]);
   const [role, setRole] = useState('');
   const [mine, setMine] = useState('all');
+  const [includeWorldwide, setIncludeWorldwide] = useState(false);
   const [onlyWithPay, setOnlyWithPay] = useState(false);
   const [onlyRemote, setOnlyRemote] = useState(false);
   const [showClosed, setShowClosed] = useState(false);
@@ -223,8 +255,10 @@ export default function ProjectList() {
       .sort((a, b) => a.label.localeCompare(b.label));
   }, [countries]);
 
+  const isSpecificCountry = country !== 'all' && country !== 'worldwide';
+
   const hasActiveFilters = Boolean(
-    q.trim() || role || platform || country !== 'all' || mine !== 'all' || onlyWithPay || onlyRemote || showClosed
+    q.trim() || role || platform || country !== 'all' || mine !== 'all' || includeWorldwide || onlyWithPay || onlyRemote || showClosed
   );
 
   // Load filter options + total open count
@@ -398,8 +432,15 @@ export default function ProjectList() {
     if (onlyWithPay) qy = qy.not('pay', 'is', null).neq('pay', '');
     if (onlyRemote) qy = qy.or('work_mode.ilike.%remote%,raw_location.ilike.%remote%,indonesia_status.eq.worldwide');
 
-    if (country === 'worldwide') qy = qy.eq('indonesia_status', 'worldwide');
-    else if (country !== 'all') qy = qy.or(`country_codes.cs.{${country}},indonesia_status.eq.worldwide`);
+    if (country === 'worldwide') {
+      qy = qy.eq('indonesia_status', 'worldwide');
+    } else if (country !== 'all') {
+      if (includeWorldwide) {
+        qy = qy.or(`country_codes.cs.{${country}},indonesia_status.eq.worldwide`);
+      } else {
+        qy = qy.contains('country_codes', [country]).neq('indonesia_status', 'worldwide');
+      }
+    }
 
     if (role) {
       const kws = ROLES[role] || [];
@@ -443,17 +484,26 @@ export default function ProjectList() {
 
   useEffect(() => {
     if (ready) run();
-  }, [ready, term, country, platform, role, mine, onlyWithPay, onlyRemote, showClosed, page]);
+  }, [ready, term, country, includeWorldwide, platform, role, mine, onlyWithPay, onlyRemote, showClosed, page]);
 
   const change = (setter) => (v) => {
     setter(v);
     setPage(1);
   };
 
+  function selectCountry(nextCountry) {
+    setCountry(nextCountry);
+    if (nextCountry === 'all' || nextCountry === 'worldwide') {
+      setIncludeWorldwide(false);
+    }
+    setPage(1);
+  }
+
   function resetFilters() {
     setQ('');
     setTerm('');
     setCountry('all');
+    setIncludeWorldwide(false);
     setPlatform('');
     setRole('');
     setMine('all');
@@ -816,7 +866,7 @@ export default function ProjectList() {
                   ))}
                 </select>
 
-                <select value={country} onChange={(e) => change(setCountry)(e.target.value)} aria-label="Filter by country">
+                <select value={country} onChange={(e) => selectCountry(e.target.value)} aria-label="Filter by country">
                   <option value="all">All countries</option>
                   {sortedCountries.length ? <option value="worldwide">Worldwide only</option> : null}
                   {sortedCountries.map((c) => (
@@ -839,17 +889,28 @@ export default function ProjectList() {
                   <button
                     type="button"
                     className={`qchip${country === 'ID' ? ' active' : ''}`}
-                    onClick={() => change(setCountry)(country === 'ID' ? 'all' : 'ID')}
+                    onClick={() => selectCountry(country === 'ID' ? 'all' : 'ID')}
                   >
                     Indonesia
                   </button>
-                  <button
-                    type="button"
-                    className={`qchip${country === 'worldwide' ? ' active' : ''}`}
-                    onClick={() => change(setCountry)(country === 'worldwide' ? 'all' : 'worldwide')}
-                  >
-                    Worldwide
-                  </button>
+                  {isSpecificCountry ? (
+                    <button
+                      type="button"
+                      className={`qchip qchip-ww${includeWorldwide ? ' active' : ''}`}
+                      onClick={() => change(setIncludeWorldwide)(!includeWorldwide)}
+                      title="Also show Worldwide projects open to all countries"
+                    >
+                      {includeWorldwide ? '✓ Including worldwide' : '+ Include worldwide'}
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      className={`qchip${country === 'worldwide' ? ' active' : ''}`}
+                      onClick={() => selectCountry(country === 'worldwide' ? 'all' : 'worldwide')}
+                    >
+                      Worldwide
+                    </button>
+                  )}
                   <button
                     type="button"
                     className={`qchip${onlyWithPay ? ' active' : ''}`}
@@ -920,7 +981,7 @@ export default function ProjectList() {
                 {rows.map((p) => {
                   const m = marks[p.id] || 'none';
                   const closed = p.status !== 'open';
-                  const loc = formatLocation(p.raw_location || p.country || '');
+                  const loc = formatProjectLocation(p, country);
                   const pay = formatPay(p.pay);
                   const workMode = formatWorkMode(p.work_mode);
                   const taskType = p.task_type && p.task_type.length <= 40 ? p.task_type : '';

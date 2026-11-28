@@ -21,6 +21,10 @@ function salary(r) {
 
 function summarizeLocations(locs, codes) {
   const uniqueLocs = [...new Set(locs.map(clean).filter(Boolean))];
+  const isRemote = uniqueLocs.some((l) => /\bremote\b/i.test(l));
+  if (codes.length >= 200 || uniqueLocs.some((l) => /\b(?:world\s*wide|global|anywhere|all\s+countries)\b/i.test(l))) {
+    return isRemote ? 'Worldwide (Remote)' : 'Worldwide';
+  }
   if (uniqueLocs.length <= 4) return uniqueLocs.join(' / ') || null;
   const countryNames = [...new Set(codes.map((c) => countries.getName(c, 'en')).filter(Boolean))];
   if (countryNames.length === 1) {

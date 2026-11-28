@@ -162,11 +162,11 @@ function cityCountryCodes(raw) {
   return [...found];
 }
 
-export function extractCountryCodes(raw) {
+export function extractCountryCodes(raw, { allowWorldwide = true } = {}) {
   const text = String(raw || '');
   if (!text.trim()) return [];
   const normalized = ' ' + normalizeCountryText(text) + ' ';
-  if (WORLDWIDE_RE.test(text)) {
+  if (allowWorldwide && WORLDWIDE_RE.test(text)) {
     return [...ALL_COUNTRY_CODES];
   }
   const found = new Set(cityCountryCodes(text));
@@ -213,12 +213,16 @@ export function normalizeTitle(value) {
     .trim();
 }
 
-export function normalizeLocation(raw, { maxParts = 6 } = {}) {
+export function normalizeLocation(raw, { maxParts = 6, countryCodes = null } = {}) {
   const text = clean(decodeHtmlEntities(raw));
-  if (!text) return null;
-  if (WORLDWIDE_RE.test(text)) {
+  const isAllCountries =
+    (Array.isArray(countryCodes) && countryCodes.length >= 200) ||
+    WORLDWIDE_RE.test(text) ||
+    /Andorra.*United Arab Emirates.*Afghanistan/i.test(text);
+  if (isAllCountries) {
     return /\bremote\b/i.test(text) ? 'Worldwide (Remote)' : 'Worldwide';
   }
+  if (!text) return null;
   const seen = new Set();
   const parts = [];
   for (const piece of text.split(/\s*\/\s*|\s*;\s*|\s*\|\s*|\s*•\s*|\s*[\r\n]+\s*/)) {
@@ -345,7 +349,7 @@ export async function savePlatform(platform, items, { closeMissing = true } = {}
         .map((c) => String(c || '').toUpperCase())
         .filter((c) => /^[A-Z]{2}$/.test(c))
     )].sort();
-    const normalizedLoc = normalizeLocation(rawInput);
+    const normalizedLoc = normalizeLocation(rawInput, { countryCodes });
     return {
       ...i,
       project_name: normalizeTitle(i.project_name),

@@ -177,17 +177,30 @@ function inferProductivePlayhouseCountryCodes(title) {
 }
 
 function toItem(job, source) {
-  const detectedCodes = extractCountryCodes(job.text);
+  // Jangan anggap kata "global" di kalimat deskripsi kartu (mis. "global AI team") sebagai lokasi Worldwide
+  const locationOnlyText = clean(job.text)
+    .replace(/\b(?:global|worldwide)\s+(?:ai|team|community|network|company|client|platform|leader|impact|mission|scale|reach|research|talent|workforce|experts?)\b/gi, '');
   const titleCodes = source.platform === 'Productive Playhouse'
     ? inferProductivePlayhouseCountryCodes(job.title)
-    : [];
-  const codes = [...new Set([...detectedCodes, ...titleCodes])].sort();
-  const locations = codes.map((code) => countries.getName(code, 'en')).filter(Boolean);
+    : extractCountryCodes(job.title, { allowWorldwide: false });
+  const cardCodes = extractCountryCodes(locationOnlyText, { allowWorldwide: false });
+  const explicitWorldwide = /\b(?:location|remote)\s*[:–—-]\s*(?:world\s*wide|global|anywhere|all\s+countries)\b/i.test(locationOnlyText);
+  const codes = explicitWorldwide
+    ? extractCountryCodes('Worldwide')
+    : [...new Set([...titleCodes, ...cardCodes])].sort();
+
   const isRemote = /\bremote\b/i.test(job.text);
-  if (!locations.length && isRemote) locations.push('Remote');
-  else if (isRemote && locations.length) locations.unshift('Remote');
+  let locStr;
+  if (codes.length >= 200) {
+    locStr = isRemote ? 'Worldwide (Remote)' : 'Worldwide';
+  } else {
+    const locations = codes.map((code) => countries.getName(code, 'en')).filter(Boolean);
+    if (!locations.length && isRemote) locations.push('Remote');
+    else if (isRemote && locations.length) locations.unshift('Remote');
+    locStr = locations.join(' / ') || null;
+  }
+
   const pay = job.text.match(/(?:[$€£]\s?[\d,.]+(?:\s?[-–]\s?[$€£]?\s?[\d,.]+)?\s*(?:\/\s*(?:hr|hour|task|project))?)/i)?.[0] ?? null;
-  const locStr = locations.join(' / ') || null;
   return {
     project_name: clean(job.title),
     task_type: null,
