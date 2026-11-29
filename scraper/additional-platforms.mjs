@@ -266,76 +266,183 @@ function extractMicro1Pay(job) {
   return null;
 }
 
-async function scrapeMicro1(page) {
-  // Buka jobs.micro1.ai dengan Chromium agar request ke prod-api.micro1.ai membawa Origin/TLS browser asli
-  await page.goto('https://jobs.micro1.ai/', { waitUntil: 'domcontentloaded', timeout: 60000 });
-  await page.waitForTimeout(2000);
+function parseMicro1Field(text, regex) {
+  const match = text.match(regex);
+  if (!match) return null;
+  let val = clean(match[1]);
+  val = val
+    .replace(/\s+(?:Compensation|Pay\s*rate|Pay|Schedule|About\s+the\s+role|About|Role\s+Overview|Requirements|Responsibilities|Location|Role\s+Location)\s*[:：]?[\s\S]*$/i, '')
+    .trim();
+  if (!val || val.length > 140) return null;
+  return val;
+}
 
-  const allJobs = await page.evaluate(async () => {
-    const endpoint = 'https://prod-api.micro1.ai/api/v1/job/portal';
-    const limit = 100;
-    const out = [];
-    let pageNum = 1;
-    let total = Infinity;
-    while (out.length < total && pageNum <= 20) {
-      const res = await fetch(`${endpoint}?page=${pageNum}&limit=${limit}`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-        body: JSON.stringify({ action: 'get_all_jobs', filters: {} }),
+async function fetchMicro1SitemapItem(sourceUrl) {
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      const res = await fetch(sourceUrl, {
+        headers: {
+          'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
+          Accept: 'text/html,application/xhtml+xml',
+        },
+        signal: AbortSignal.timeout(20000),
       });
-      if (!res.ok) throw new Error('HTTP ' + res.status + ' dari micro1 portal API');
-      const json = await res.json();
-      const batch = Array.isArray(json?.data) ? json.data : [];
-      total = Number(json?.total) || batch.length;
-      if (!batch.length) break;
-      out.push(...batch);
-      if (batch.length < limit) break;
-      pageNum++;
-    }
-    return out;
-  });
+      if (!res.ok) return null;
+      const html = await res.text();
+      const decoded = decodeHtmlEntities(html);
+      const titleMatch = decoded.match(/<title[^>]*>([\s\S]*?)<\/title>/i);
+      const title = clean(titleMatch?.[1]).replace(/\s*\|\s*Apply on Job.*$/i, '');
+      if (!title || /^404\b|page not found/i.test(title)) return null;
 
-  if (!allJobs.length) throw new Error('micro1 API mengembalikan 0 lowongan');
+      const text = decoded
+        .replace(/<style[\s\S]*?<\/style>/gi, ' ')
+        .replace(/<br\s*\/?>/gi, '\n')
+        .replace(/<\/(?:p|li|div|h[1-6]|tr)>/gi, '\n')
+        .replace(/<[^>]+>/g, ' ')
+        .replace(/\\n/g, '\n');
 
-  const items = allJobs
-    .map((job) => {
-      const title = clean(job.job_name);
-      let sourceUrl = clean(job.apply_url) || (job.job_id ? `https://jobs.micro1.ai/post/${job.job_id}` : null);
-      if (sourceUrl) {
-        try {
-          const u = new URL(sourceUrl);
-          u.search = '';
-          u.hash = '';
-          sourceUrl = u.href;
-        } catch {}
+      if (/no longer available|no longer accepting applications|position has been filled|this job has closed/i.test(text)) {
+        return null;
       }
-      if (!title || !sourceUrl) return null;
 
-      const locRaw = clean(job.location_type) || 'Remote';
-      const explicitCodes = extractCountryCodes(`${title} ${locRaw}`, { allowWorldwide: false });
-      const isGenericRemote = !explicitCodes.length && /\b(?:remote|world\s*wide|global|anywhere)\b/i.test(locRaw);
+      const rawLocation = parseMicro1Field(text, /(?:Role\s+Location|Location)\s*[:：]\s*([^\n"\\]{1,180})/i);
+      const pay = parseMicro1Field(text, /(?:Pay\s*rate|Compensation|Hourly\s+Rate)\s*[:：]\s*([^\n"\\]{1,120})/i);
+
+      const explicitCodes = extractCountryCodes(`${title} ${rawLocation || ''}`, { allowWorldwide: false });
+      const isGenericRemote = !explicitCodes.length && (!rawLocation || /\b(?:remote|world\s*wide|global|anywhere)\b/i.test(rawLocation));
       const countryCodes = explicitCodes.length ? explicitCodes : (isGenericRemote ? MICRO1_COUNTRIES : []);
       const explicitNames = explicitCodes.map((c) => countries.getName(c, 'en')).filter(Boolean);
       const displayLoc = explicitNames.length
         ? `${explicitNames.slice(0, 4).join(' / ')}${explicitNames.length > 4 ? ` +${explicitNames.length - 4} more` : ''} (Remote)`
-        : 'Worldwide (Remote)';
+        : (rawLocation && !/\b(?:world\s*wide|global|anywhere|remote)\b/i.test(rawLocation) ? rawLocation : 'Worldwide (Remote)');
 
       return {
         project_name: title,
-        task_type: formatMicro1Domain(job.domain_slug) || clean(job.role_type) || null,
+        task_type: null,
         country: displayLoc,
         raw_location: displayLoc,
         country_codes: countryCodes,
-        work_mode: /onsite|on-site/i.test(locRaw) ? 'On-site' : (/hybrid/i.test(locRaw) ? 'Hybrid' : 'Remote'),
-        pay: extractMicro1Pay(job),
+        work_mode: rawLocation && /onsite|on-site/i.test(rawLocation) ? 'On-site' : 'Remote',
+        pay,
         source_url: sourceUrl,
       };
-    })
-    .filter(Boolean);
+    } catch {
+      if (attempt === 1) return null;
+      await sleep(600);
+    }
+  }
+  return null;
+}
 
-  if (!items.length) throw new Error('micro1 tidak menghasilkan listing valid');
+async function scrapeMicro1FromSitemap() {
+  const res = await fetch('https://jobs.micro1.ai/sitemap.xml', {
+    headers: {
+      'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
+    },
+    signal: AbortSignal.timeout(25000),
+  });
+  if (!res.ok) throw new Error('micro1 sitemap HTTP ' + res.status);
+  const sitemap = await res.text();
+  const urls = [...new Set(
+    [...sitemap.matchAll(/<loc>([^<]+)<\/loc>/gi)]
+      .map((m) => decodeHtmlEntities(m[1]).trim())
+      .filter((u) => {
+        try {
+          const parsed = new URL(u);
+          return parsed.hostname === 'jobs.micro1.ai' && /^\/post\/[a-z0-9-]+$/i.test(parsed.pathname);
+        } catch {
+          return false;
+        }
+      })
+  )];
+  if (!urls.length) throw new Error('micro1 sitemap kosong');
+
+  const items = [];
+  const batchSize = 8;
+  for (let i = 0; i < urls.length; i += batchSize) {
+    const batch = await Promise.all(urls.slice(i, i + batchSize).map(fetchMicro1SitemapItem));
+    items.push(...batch.filter(Boolean));
+    if (i + batchSize < urls.length) await sleep(120);
+  }
+  return items;
+}
+
+async function scrapeMicro1(page) {
+  let items = [];
+
+  // Tier 1: Portal JSON API lewat konteks Chromium (cepat & punya tarif gaji terstruktur)
+  try {
+    await page.goto('https://jobs.micro1.ai/', { waitUntil: 'domcontentloaded', timeout: 60000 });
+    await page.waitForTimeout(2000);
+
+    const allJobs = await page.evaluate(async () => {
+      const endpoint = 'https://prod-api.micro1.ai/api/v1/job/portal';
+      const limit = 100;
+      const out = [];
+      let pageNum = 1;
+      let total = Infinity;
+      while (out.length < total && pageNum <= 20) {
+        const res = await fetch(`${endpoint}?page=${pageNum}&limit=${limit}`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+          body: JSON.stringify({ action: 'get_all_jobs', filters: {} }),
+        });
+        if (!res.ok) throw new Error('HTTP ' + res.status + ' dari micro1 portal API');
+        const json = await res.json();
+        const batch = Array.isArray(json?.data) ? json.data : [];
+        total = Number(json?.total) || batch.length;
+        if (!batch.length) break;
+        out.push(...batch);
+        if (batch.length < limit) break;
+        pageNum++;
+      }
+      return out;
+    });
+
+    items = allJobs
+      .map((job) => {
+        const title = clean(job.job_name);
+        let sourceUrl = clean(job.apply_url) || (job.job_id ? `https://jobs.micro1.ai/post/${job.job_id}` : null);
+        if (sourceUrl) {
+          try {
+            const u = new URL(sourceUrl);
+            u.search = '';
+            u.hash = '';
+            sourceUrl = u.href;
+          } catch {}
+        }
+        if (!title || !sourceUrl) return null;
+
+        const locRaw = clean(job.location_type) || 'Remote';
+        const explicitCodes = extractCountryCodes(`${title} ${locRaw}`, { allowWorldwide: false });
+        const isGenericRemote = !explicitCodes.length && /\b(?:remote|world\s*wide|global|anywhere)\b/i.test(locRaw);
+        const countryCodes = explicitCodes.length ? explicitCodes : (isGenericRemote ? MICRO1_COUNTRIES : []);
+        const explicitNames = explicitCodes.map((c) => countries.getName(c, 'en')).filter(Boolean);
+        const displayLoc = explicitNames.length
+          ? `${explicitNames.slice(0, 4).join(' / ')}${explicitNames.length > 4 ? ` +${explicitNames.length - 4} more` : ''} (Remote)`
+          : 'Worldwide (Remote)';
+
+        return {
+          project_name: title,
+          task_type: formatMicro1Domain(job.domain_slug) || clean(job.role_type) || null,
+          country: displayLoc,
+          raw_location: displayLoc,
+          country_codes: countryCodes,
+          work_mode: /onsite|on-site/i.test(locRaw) ? 'On-site' : (/hybrid/i.test(locRaw) ? 'Hybrid' : 'Remote'),
+          pay: extractMicro1Pay(job),
+          source_url: sourceUrl,
+        };
+      })
+      .filter(Boolean);
+    console.log('micro1: ' + items.length + ' listing terbaca dari portal API');
+  } catch (apiErr) {
+    console.warn('micro1 portal API gagal (' + apiErr.message + '), beralih ke fallback sitemap...');
+    items = await scrapeMicro1FromSitemap();
+    console.log('micro1: ' + items.length + ' listing terbaca dari fallback sitemap');
+  }
+
+  if (!items.length) throw new Error('micro1 tidak menghasilkan listing valid (API & sitemap)');
   await savePlatform('micro1', items);
-  console.log('micro1: ' + items.length + ' listing disimpan via Playwright portal API');
 }
 
 const browser = await chromium.launch();
