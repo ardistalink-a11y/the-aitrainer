@@ -1,4 +1,4 @@
-const BASE = (process.env.NEXT_PUBLIC_SITE_URL || 'https://theaitrainer.vercel.app').replace(/\/+$/, '');
+const BASE = (process.env.NEXT_PUBLIC_SITE_URL || 'https://evalorahub.vercel.app').replace(/\/+$/, '');
 
 export default function robots() {
   return {

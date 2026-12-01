@@ -3,7 +3,7 @@ import { db, sleep } from './common.mjs';
 
 const RESEND_API_KEY = process.env.RESEND_API_KEY;
 const EMAIL_FROM = process.env.EMAIL_FROM || 'EvaloraHub <onboarding@resend.dev>';
-const SITE_URL = (process.env.SITE_URL || 'https://theaitrainer.vercel.app').replace(/\/+$/, '');
+const SITE_URL = (process.env.SITE_URL || 'https://evalorahub.vercel.app').replace(/\/+$/, '');
 const LOOKBACK_HOURS = Number(process.env.NOTIFY_LOOKBACK_HOURS || 26);
 
 const ROLES = {
@@ -75,7 +75,7 @@ function buildEmail(projects, alert) {
           <div style="font-size:11px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;color:#38bdf8;margin-bottom:4px;">
             ${escapeHtml(p.platform)}${p.pay ? ` &nbsp;&middot;&nbsp; <span style="color:#34d399;">${escapeHtml(p.pay)}</span>` : ''}
           </div>
-          <a href="${escapeHtml(p.source_url)}" style="font-size:15px;font-weight:600;color:#fafafa;text-decoration:none;line-height:1.4;">
+          <a href="${escapeHtml(p.referral_url || p.source_url)}" style="font-size:15px;font-weight:600;color:#fafafa;text-decoration:none;line-height:1.4;">
             ${escapeHtml(p.project_name)}
           </a>
           ${meta ? `<div style="font-size:12px;color:#8e8e99;margin-top:4px;">${meta}</div>` : ''}
@@ -115,7 +115,7 @@ function buildEmail(projects, alert) {
     '',
     ...shown.map((p) => {
       const meta = [p.pay, p.raw_location].filter(Boolean).join(' | ');
-      return `- [${p.platform}] ${p.project_name}${meta ? ` (${meta})` : ''}\n  ${p.source_url}`;
+      return `- [${p.platform}] ${p.project_name}${meta ? ` (${meta})` : ''}\n  ${p.referral_url || p.source_url}`;
     }),
     remaining > 0 ? `\n+ ${remaining} more on ${SITE_URL}` : '',
     `\nManage or pause alerts: ${SITE_URL}/?alerts=1`,
@@ -193,7 +193,7 @@ const earliestCutoff = dueAlerts.reduce((minIso, sub) => {
 
 const { data: recentProjects, error: projError } = await db
   .from('projects')
-  .select('id, project_name, platform, task_type, raw_location, country_codes, indonesia_status, pay, source_url, created_at')
+  .select('id, project_name, platform, task_type, raw_location, country_codes, indonesia_status, pay, source_url, referral_url, created_at')
   .eq('status', 'open')
   .gt('created_at', earliestCutoff)
   .order('created_at', { ascending: false })

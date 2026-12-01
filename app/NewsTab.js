@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 
-const TAGS = ['All', 'AI Training', 'Research & Models', 'AI Industry'];
+const TAGS = ['All', 'Breaking', 'AI Training', 'Research & Models', 'AI Industry'];
 
 function formatRelativeDate(iso) {
   if (!iso) return '';

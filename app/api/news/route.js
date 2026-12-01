@@ -152,40 +152,83 @@ async function fetchOgImage(url) {
   }
 }
 
+async function fetchEvaloraNewsPosts() {
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  if (!url || !key) return [];
+  try {
+    const endpoint = `${url.replace(/\/+$/, '')}/rest/v1/news_posts?select=id,title,summary,tag,source_name,source_url,image_url,is_breaking,published_at&status=eq.published&order=published_at.desc&limit=16`;
+    const res = await fetch(endpoint, {
+      headers: { apikey: key, Authorization: `Bearer ${key}` },
+      next: { revalidate: 300 },
+      signal: AbortSignal.timeout(5000),
+    });
+    if (!res.ok) return [];
+    const rows = await res.json();
+    if (!Array.isArray(rows)) return [];
+    return rows
+      .filter((r) => r?.title)
+      .map((r) => ({
+        id: `evalora-${r.id}`,
+        title: r.title,
+        url: r.source_url || 'https://evalorahub.vercel.app/?tab=news',
+        source: r.source_name || 'EvaloraHub',
+        tag: r.is_breaking ? 'Breaking' : (r.tag || 'AI Training'),
+        summary: r.summary || '',
+        image: r.image_url || null,
+        publishedAt: r.published_at || null,
+        isEditorial: true,
+      }));
+  } catch {
+    return [];
+  }
+}
+
 export async function GET() {
-  const results = await Promise.allSettled(
-    FEEDS.map(async (feed) => {
-      const res = await fetch(feed.url, {
-        headers: { 'User-Agent': 'Mozilla/5.0 (compatible; EvaloraHub/1.0)' },
-        next: { revalidate: 1800 },
-        signal: AbortSignal.timeout(8000),
-      });
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const xml = await res.text();
-      return parseFeed(xml, feed);
-    })
-  );
+  const [editorialPosts, ...results] = await Promise.all([
+    fetchEvaloraNewsPosts(),
+    ...FEEDS.map(async (feed) => {
+      try {
+        const res = await fetch(feed.url, {
+          headers: { 'User-Agent': 'Mozilla/5.0 (compatible; EvaloraHub/1.0)' },
+          next: { revalidate: 1800 },
+          signal: AbortSignal.timeout(8000),
+        });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const xml = await res.text();
+        return { status: 'fulfilled', value: parseFeed(xml, feed) };
+      } catch (err) {
+        return { status: 'rejected', reason: err };
+      }
+    }),
+  ]);
 
   const seen = new Set();
   const articles = [];
+  for (const item of editorialPosts) {
+    const key = item.title.toLowerCase().slice(0, 58);
+    seen.add(key);
+    articles.push(item);
+  }
+  const rssArticles = [];
   for (const res of results) {
     if (res.status !== 'fulfilled') continue;
     for (const item of res.value) {
       const key = item.title.toLowerCase().slice(0, 58);
       if (seen.has(key)) continue;
       seen.add(key);
-      articles.push(item);
+      rssArticles.push(item);
     }
   }
 
-  articles.sort((a, b) => {
+  rssArticles.sort((a, b) => {
     const ta = a.publishedAt ? Date.parse(a.publishedAt) : 0;
     const tb = b.publishedAt ? Date.parse(b.publishedAt) : 0;
     return tb - ta;
   });
 
-  // Ensure the top 4 featured stories have rich images (skip Google News redirect URLs; enrich Hugging Face / direct URLs)
-  const top = articles.slice(0, 24);
+  // Ensure editorial n8n-polished posts stay at the top, followed by live RSS
+  const top = [...articles, ...rssArticles].slice(0, 24);
   const enrichTargets = top
     .filter((a) => !a.image && !a.url.includes('news.google.com'))
     .slice(0, 4);
@@ -199,11 +242,13 @@ export async function GET() {
     );
   }
 
-  // Promote the freshest article with an image & summary to position 0 for a rich Hero Top Story
-  const heroIdx = top.findIndex((a) => a.image && a.summary);
-  if (heroIdx > 0) {
-    const [hero] = top.splice(heroIdx, 1);
-    top.unshift(hero);
+  // Only promote an RSS hero if there is no editorial post at index 0
+  if (!top[0]?.isEditorial) {
+    const heroIdx = top.findIndex((a) => a.image && a.summary);
+    if (heroIdx > 0) {
+      const [hero] = top.splice(heroIdx, 1);
+      top.unshift(hero);
+    }
   }
 
   return NextResponse.json(
@@ -213,7 +258,7 @@ export async function GET() {
     },
     {
       headers: {
-        'Cache-Control': 'public, s-maxage=1800, stale-while-revalidate=3600',
+        'Cache-Control': 'public, s-maxage=300, stale-while-revalidate=1800',
       },
     }
   );

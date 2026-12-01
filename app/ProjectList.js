@@ -1222,12 +1222,13 @@ export default function ProjectList() {
                         const loc = formatProjectLocation(p, country);
                         const pay = formatPay(p.pay);
                         const fresh = !closed && isNewProject(p.created_at);
+                        const applyUrl = p.referral_url || p.source_url;
 
                         return (
                           <li key={p.id} className={`role-row${closed ? ' closed' : ''}`}>
                             <div className="role-main">
                               <h2 className="role-title">
-                                <a href={p.source_url} target="_blank" rel="noopener noreferrer">
+                                <a href={applyUrl} target="_blank" rel="noopener noreferrer">
                                   {p.project_name}
                                 </a>
                                 {fresh ? <span className="new-pill">NEW</span> : null}
