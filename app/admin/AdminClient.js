@@ -407,11 +407,11 @@ export default function AdminClient() {
         {/* Proactive Co-Pilot Alert Strip — ALWAYS notifies when queue is empty/low, approvals pending, or breaking news hits */}
         {data && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginBottom: 14 }}>
-            {(data.stats?.fbScheduled || 0) === 0 && (
+            {(data.stats?.fbScheduled || 0) === 0 && pendingApprovals.length === 0 && (
               <div
                 style={{
-                  background: '#3b0d14',
-                  border: '1px solid #e11d48',
+                  background: laptopOnline ? '#0c2744' : '#3b0d14',
+                  border: laptopOnline ? '1px solid #38bdf8' : '1px solid #e11d48',
                   borderRadius: 12,
                   padding: '12px 14px',
                   display: 'flex',
@@ -421,16 +421,16 @@ export default function AdminClient() {
                   flexWrap: 'wrap',
                 }}
               >
-                <div style={{ fontSize: 13, color: '#ffe4e6', lineHeight: 1.45 }}>
-                  <b>⚠️ Perhatian dari Co-Pilot:</b> Antrean postingan terjadwal di Facebook Page <b>MASIH KOSONG (0 post)</b>! Segera isi jadwal 5 hari biar halaman tetap aktif walau laptop mati.
-                </div>
-                <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-                  <button style={S.btn('primary')} disabled={busyKey === 'run_referral'} onClick={() => queueCommand('run_referral', 'Referral 5-Day')}>
-                    💼 Isi Referral 5-Day
-                  </button>
-                  <button style={S.btn('primary')} disabled={busyKey === 'run_news'} onClick={() => queueCommand('run_news', 'News 5-Day')}>
-                    📰 Isi News 5-Day
-                  </button>
+                <div style={{ fontSize: 13, color: laptopOnline ? '#e0f2fe' : '#ffe4e6', lineHeight: 1.45 }}>
+                  {laptopOnline ? (
+                    <>
+                      <b>🤖 Co-Pilot Otomatis Bekerja:</b> Antrean FB terdeteksi kosong — sistem di laptopmu <b>sedang otomatis menyiapkan draft Referral & Berita 5 hari</b> ke tab <b>✅ Approval</b>. Tunggu ~1–2 menit lalu kamu tinggal klik Approve!
+                    </>
+                  ) : (
+                    <>
+                      <b>⚠️ Antrean FB Kosong (0 post):</b> Laptop n8n sedang offline — nyalakan laptop sebentar agar Co-Pilot otomatis menyiapkan draft 5 hari ke tab <b>✅ Approval</b>.
+                    </>
+                  )}
                 </div>
               </div>
             )}
