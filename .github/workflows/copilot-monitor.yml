@@ -1,0 +1,21 @@
+name: EvaloraHub 24/7 Cloud Co-Pilot Monitor
+
+on:
+  schedule:
+    # Daily morning briefing 08:15 WIB (01:15 UTC) & proactive checks every 6 hours
+    - cron: '15 1,7,13,19 * * *'
+  workflow_dispatch:
+
+jobs:
+  monitor:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Run 24/7 EvaloraHub Cloud Monitor
+        run: |
+          HOUR_UTC=$(date -u +%H)
+          FORCE=""
+          if [ "$HOUR_UTC" = "01" ]; then
+            FORCE="?force=1"
+          fi
+          curl -fsSL -H "Authorization: Bearer ${{ secrets.ADMIN_PIN }}" \
+            "https://evalorahub.vercel.app/api/admin/cron${FORCE}"
