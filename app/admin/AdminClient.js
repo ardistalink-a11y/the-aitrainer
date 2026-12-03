@@ -404,6 +404,101 @@ export default function AdminClient() {
       )}
 
       <div style={S.wrap}>
+        {/* Proactive Co-Pilot Alert Strip — ALWAYS notifies when queue is empty/low, approvals pending, or breaking news hits */}
+        {data && (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginBottom: 14 }}>
+            {(data.stats?.fbScheduled || 0) === 0 && (
+              <div
+                style={{
+                  background: '#3b0d14',
+                  border: '1px solid #e11d48',
+                  borderRadius: 12,
+                  padding: '12px 14px',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: 10,
+                  flexWrap: 'wrap',
+                }}
+              >
+                <div style={{ fontSize: 13, color: '#ffe4e6', lineHeight: 1.45 }}>
+                  <b>⚠️ Perhatian dari Co-Pilot:</b> Antrean postingan terjadwal di Facebook Page <b>MASIH KOSONG (0 post)</b>! Segera isi jadwal 5 hari biar halaman tetap aktif walau laptop mati.
+                </div>
+                <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                  <button style={S.btn('primary')} disabled={busyKey === 'run_referral'} onClick={() => queueCommand('run_referral', 'Referral 5-Day')}>
+                    💼 Isi Referral 5-Day
+                  </button>
+                  <button style={S.btn('primary')} disabled={busyKey === 'run_news'} onClick={() => queueCommand('run_news', 'News 5-Day')}>
+                    📰 Isi News 5-Day
+                  </button>
+                </div>
+              </div>
+            )}
+            {(data.stats?.fbScheduled || 0) > 0 && fbRunway < 2 && (
+              <div
+                style={{
+                  background: '#422006',
+                  border: '1px solid #d97706',
+                  borderRadius: 12,
+                  padding: '10px 14px',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: 10,
+                  flexWrap: 'wrap',
+                  fontSize: 13,
+                  color: '#fef3c7',
+                }}
+              >
+                <span>⏳ <b>Antrean FB menipis</b> (sisa ±{fbRunway} hari, sampai {data.fb?.furthestWib}). Waktunya top-up jadwal 5 hari!</span>
+                <button style={S.btn('primary')} onClick={() => queueCommand('run_news', 'Top-Up News 5-Day')}>Top-Up Sekarang</button>
+              </div>
+            )}
+            {pendingApprovals.length > 0 && (
+              <div
+                style={{
+                  background: '#0c2744',
+                  border: '1px solid #38bdf8',
+                  borderRadius: 12,
+                  padding: '10px 14px',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: 10,
+                  flexWrap: 'wrap',
+                  fontSize: 13,
+                  color: '#e0f2fe',
+                }}
+              >
+                <span>✅ Ada <b>{pendingApprovals.length} batch konten</b> siap review & dijadwalkan ke Facebook!</span>
+                <button style={S.btn('success')} onClick={() => setTab('approvals')}>Review & Approve →</button>
+              </div>
+            )}
+            {(data.highPayJobs?.[0]?.maxHourly || 0) >= 90 && (
+              <div
+                style={{
+                  background: '#052e16',
+                  border: '1px solid #16a34a',
+                  borderRadius: 12,
+                  padding: '10px 14px',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: 10,
+                  flexWrap: 'wrap',
+                  fontSize: 13,
+                  color: '#dcfce7',
+                }}
+              >
+                <span>
+                  💰 <b>Peluang Cuan Tinggi:</b> Ada job <b>{data.highPayJobs[0].project_name}</b> ({data.highPayJobs[0].pay}) di {data.highPayJobs[0].platform} belum pakai link referral kamu!
+                </span>
+                <button style={S.btn('ghost')} onClick={() => setTab('radar')}>Buka Radar Cuan →</button>
+              </div>
+            )}
+          </div>
+        )}
+
         {/* Desktop Tabs */}
         <div style={{ display: 'flex', gap: 8, marginBottom: 16, overflowX: 'auto', paddingBottom: 4 }}>
           {[
@@ -849,37 +944,49 @@ export default function AdminClient() {
 
             {/* Recent Published FB Posts Performance */}
             <div style={S.card}>
-              <h2 style={{ margin: '0 0 12px', fontSize: 16, color: '#fff' }}>📈 Performa 10 Postingan FB Terbaru</h2>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                {(data?.fb?.recentPosts || []).map((p) => (
-                  <div
-                    key={p.id}
-                    style={{
-                      display: 'flex',
-                      justifyContent: 'space-between',
-                      alignItems: 'center',
-                      gap: 12,
-                      flexWrap: 'wrap',
-                      background: '#0b0c12',
-                      border: '1px solid #1e2230',
-                      borderRadius: 10,
-                      padding: 10,
-                    }}
-                  >
-                    <div style={{ flex: 1, minWidth: 200 }}>
-                      <div style={{ fontSize: 11, color: '#64748b' }}>{p.createdWib}</div>
-                      <a href={p.permalink} target="_blank" rel="noreferrer" style={{ color: '#f1f5f9', fontSize: 13, fontWeight: 600, textDecoration: 'none' }}>
-                        {p.preview} ↗
-                      </a>
-                    </div>
-                    <div style={{ display: 'flex', gap: 10, fontSize: 12, fontWeight: 700 }}>
-                      <span style={{ color: '#60a5fa' }}>👍 {p.likes}</span>
-                      <span style={{ color: '#a78bfa' }}>💬 {p.comments}</span>
-                      <span style={{ color: '#34d399' }}>↗️ {p.shares}</span>
-                    </div>
-                  </div>
-                ))}
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12, flexWrap: 'wrap', gap: 8 }}>
+                <h2 style={{ margin: 0, fontSize: 16, color: '#fff' }}>📈 10 Postingan FB Terbaru ({data?.fb?.pageName || 'Evalora'})</h2>
+                {data?.fb?.followersCount > 0 && (
+                  <span style={S.pill('#172554', '#93c5fd', '#1d4ed8')}>👥 {data.fb.followersCount} Followers</span>
+                )}
               </div>
+              {(data?.fb?.recentPosts || []).length === 0 ? (
+                <div style={{ color: '#64748b', fontSize: 13 }}>Belum ada postingan terbaca.</div>
+              ) : (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                  {(data?.fb?.recentPosts || []).map((p) => (
+                    <div
+                      key={p.id}
+                      style={{
+                        display: 'flex',
+                        justifyContent: 'space-between',
+                        alignItems: 'center',
+                        gap: 12,
+                        flexWrap: 'wrap',
+                        background: '#0b0c12',
+                        border: '1px solid #1e2230',
+                        borderRadius: 10,
+                        padding: 10,
+                      }}
+                    >
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 10, flex: 1, minWidth: 200 }}>
+                        {p.picture && (
+                          <img src={p.picture} alt="" style={{ width: 52, height: 40, objectFit: 'cover', borderRadius: 6 }} />
+                        )}
+                        <div>
+                          <div style={{ fontSize: 11, color: '#64748b' }}>{p.createdWib}</div>
+                          <a href={p.permalink} target="_blank" rel="noreferrer" style={{ color: '#f1f5f9', fontSize: 13, fontWeight: 600, textDecoration: 'none' }}>
+                            {p.preview} ↗
+                          </a>
+                        </div>
+                      </div>
+                      <div style={{ display: 'flex', gap: 10, fontSize: 12, fontWeight: 700 }}>
+                        <span style={{ color: '#34d399' }}>↗️ {p.shares} shares</span>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
 
             {/* Laptop Command Queue */}
