@@ -95,6 +95,11 @@ export default function AdminClient() {
   const [inlineRefMap, setInlineRefMap] = useState({});
   const [busyKey, setBusyKey] = useState('');
 
+  // Per-content approval caption edits & filters
+  const [captionDrafts, setCaptionDrafts] = useState({});
+  const [approvalFilter, setApprovalFilter] = useState('ALL');
+  const [studioFilter, setStudioFilter] = useState('ALL');
+
   const notify = (msg) => {
     setToast(msg);
     setTimeout(() => setToast((cur) => (cur === msg ? '' : cur)), 4500);
@@ -229,22 +234,70 @@ export default function AdminClient() {
     }
   }
 
+  async function copyText(text, label = 'Teks') {
+    try {
+      await navigator.clipboard.writeText(text || '');
+      notify(`📋 ${label} disalin! Tinggal paste.`);
+    } catch {
+      notify('⚠️ Gagal menyalin otomatis — blok & salin manual.');
+    }
+  }
+
   async function decideApproval(id, action) {
     setBusyKey(`${id}-${action}`);
     try {
+      const editedCaption = captionDrafts[id];
       const res = await fetch('/api/admin/approvals', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ id, action }),
+        body: JSON.stringify({
+          id,
+          action,
+          ...(typeof editedCaption === 'string' ? { caption: editedCaption } : {}),
+        }),
       });
       const j = await res.json();
       if (!res.ok) throw new Error(j.error || 'Gagal');
-      notify(action === 'approve' ? '✅ Approved! Sedang dijadwalkan ke Facebook & Website.' : '❌ Batch ditolak.');
+      notify(
+        action === 'approve'
+          ? '✅ Konten di-Approve & langsung terjadwal di server Facebook!'
+          : '❌ Draft konten ditolak & dihapus dari antrean.'
+      );
       await fetchOverview(true);
     } catch (e) {
       notify('⚠️ ' + e.message);
     } finally {
       setBusyKey('');
+    }
+  }
+
+  async function updateStudioStatus(id, status) {
+    setBusyKey(`st-${id}`);
+    try {
+      const res = await fetch('/api/admin/studio', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id, status }),
+      });
+      const j = await res.json();
+      if (!res.ok) throw new Error(j.error || 'Gagal update status');
+      notify(status === 'posted' ? '✅ Ditandai sudah diposting!' : '↩️ Dikembalikan ke status siap posting.');
+      await fetchOverview(true);
+    } catch (e) {
+      notify('⚠️ ' + e.message);
+    } finally {
+      setBusyKey('');
+    }
+  }
+
+  function formatSchedWib(iso) {
+    if (!iso) return 'Jadwal otomatis';
+    try {
+      const d = new Date(iso);
+      const wib = new Date(d.getTime() + 7 * 3600 * 1000);
+      return `${wib.toISOString().slice(0, 10)} ${wib.toISOString().slice(11, 16)} WIB`;
+    } catch {
+      return iso;
     }
   }
 
@@ -331,6 +384,8 @@ export default function AdminClient() {
   }
 
   const pendingApprovals = (data?.approvals || []).filter((a) => a.status === 'pending');
+  const studioPacks = data?.studioPacks || [];
+  const readyStudioPacks = studioPacks.filter((p) => p.status === 'ready');
   const laptopOnline = Boolean(data?.laptop?.online);
   const fbRunway = data?.stats?.fbRunwayDays || 0;
 
@@ -410,8 +465,8 @@ export default function AdminClient() {
             {(data.stats?.fbScheduled || 0) === 0 && pendingApprovals.length === 0 && (
               <div
                 style={{
-                  background: laptopOnline ? '#0c2744' : '#3b0d14',
-                  border: laptopOnline ? '1px solid #38bdf8' : '1px solid #e11d48',
+                  background: '#0c2744',
+                  border: '1px solid #38bdf8',
                   borderRadius: 12,
                   padding: '12px 14px',
                   display: 'flex',
@@ -421,17 +476,16 @@ export default function AdminClient() {
                   flexWrap: 'wrap',
                 }}
               >
-                <div style={{ fontSize: 13, color: laptopOnline ? '#e0f2fe' : '#ffe4e6', lineHeight: 1.45 }}>
-                  {laptopOnline ? (
-                    <>
-                      <b>🤖 Co-Pilot Otomatis Bekerja:</b> Antrean FB terdeteksi kosong — sistem di laptopmu <b>sedang otomatis menyiapkan draft Referral & Berita 5 hari</b> ke tab <b>✅ Approval</b>. Tunggu ~1–2 menit lalu kamu tinggal klik Approve!
-                    </>
-                  ) : (
-                    <>
-                      <b>⚠️ Antrean FB Kosong (0 post):</b> Laptop n8n sedang offline — nyalakan laptop sebentar agar Co-Pilot otomatis menyiapkan draft 5 hari ke tab <b>✅ Approval</b>.
-                    </>
-                  )}
+                <div style={{ fontSize: 13, color: '#e0f2fe', lineHeight: 1.45 }}>
+                  <b>🛡️ Mode Draft Aman Aktif:</b> Belum ada post yang otomatis terbit ke Facebook (0 terjadwal). Semua konten baru masuk sebagai <b>draft 1-per-1</b> di tab <b>✅ Approval</b> untuk kamu cek dulu.
                 </div>
+                <button
+                  style={S.btn('primary')}
+                  disabled={busyKey === 'generate_fb_drafts'}
+                  onClick={() => queueCommand('generate_fb_drafts', 'Draft FB 1-per-1 (Maks 4/Hari)')}
+                >
+                  📝 Buat Draft FB Baru
+                </button>
               </div>
             )}
             {(data.stats?.fbScheduled || 0) > 0 && fbRunway < 2 && (
@@ -450,8 +504,8 @@ export default function AdminClient() {
                   color: '#fef3c7',
                 }}
               >
-                <span>⏳ <b>Antrean FB menipis</b> (sisa ±{fbRunway} hari, sampai {data.fb?.furthestWib}). Waktunya top-up jadwal 5 hari!</span>
-                <button style={S.btn('primary')} onClick={() => queueCommand('run_news', 'Top-Up News 5-Day')}>Top-Up Sekarang</button>
+                <span>⏳ <b>Antrean FB menipis</b> (sisa ±{fbRunway} hari, sampai {data.fb?.furthestWib}). Siapkan draft baru (maks 4 post/hari)!</span>
+                <button style={S.btn('primary')} onClick={() => queueCommand('generate_fb_drafts', 'Draft FB Baru')}>Siapkan Draft</button>
               </div>
             )}
             {pendingApprovals.length > 0 && (
@@ -470,8 +524,8 @@ export default function AdminClient() {
                   color: '#e0f2fe',
                 }}
               >
-                <span>✅ Ada <b>{pendingApprovals.length} batch konten</b> siap review & dijadwalkan ke Facebook!</span>
-                <button style={S.btn('success')} onClick={() => setTab('approvals')}>Review & Approve →</button>
+                <span>✅ Ada <b>{pendingApprovals.length} konten FB Page</b> menunggu review 1-per-1 sebelum dijadwalkan!</span>
+                <button style={S.btn('success')} onClick={() => setTab('approvals')}>Review 1-per-1 →</button>
               </div>
             )}
             {(data.highPayJobs?.[0]?.maxHourly || 0) >= 90 && (
@@ -503,7 +557,8 @@ export default function AdminClient() {
         <div style={{ display: 'flex', gap: 8, marginBottom: 16, overflowX: 'auto', paddingBottom: 4 }}>
           {[
             { id: 'copilot', label: '🤖 Co-Pilot' },
-            { id: 'approvals', label: `✅ Approval${pendingApprovals.length ? ` (${pendingApprovals.length})` : ''}` },
+            { id: 'approvals', label: `✅ Approval 1-per-1${pendingApprovals.length ? ` (${pendingApprovals.length})` : ''}` },
+            { id: 'studio', label: `🎬 Studio Multi-Platform${readyStudioPacks.length ? ` (${readyStudioPacks.length})` : ''}` },
             { id: 'radar', label: `💰 Radar Cuan (${data?.highPayJobs?.length || 0})` },
             { id: 'fb', label: `📊 FB & Jadwal (${data?.stats?.fbScheduled || 0})` },
           ].map((t) => (
@@ -562,21 +617,21 @@ export default function AdminClient() {
 
             {/* Quick Action Controls */}
             <div style={{ ...S.card, display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center', justifyContent: 'space-between' }}>
-              <div style={{ fontSize: 12, color: '#94a3b8', fontWeight: 600 }}>⚡ Aksi Cepat:</div>
+              <div style={{ fontSize: 12, color: '#94a3b8', fontWeight: 600 }}>⚡ Aksi Cepat (Draft-Only, Aman):</div>
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
                 <button
                   style={S.btn('primary')}
-                  disabled={busyKey === 'run_referral'}
-                  onClick={() => queueCommand('run_referral', 'Referral 5-Day Scheduler')}
+                  disabled={busyKey === 'generate_fb_drafts'}
+                  onClick={() => queueCommand('generate_fb_drafts', 'Draft FB 1-per-1 (Maks 4/Hari)')}
                 >
-                  💼 Run Referral (5-Day)
+                  📝 Buat Draft FB (Maks 4/Hari)
                 </button>
                 <button
-                  style={S.btn('primary')}
-                  disabled={busyKey === 'run_news'}
-                  onClick={() => queueCommand('run_news', 'Daily News 5-Day Scheduler')}
+                  style={S.btn('success')}
+                  disabled={busyKey === 'generate_studio_pack'}
+                  onClick={() => queueCommand('generate_studio_pack', 'Paket Studio Multi-Platform')}
                 >
-                  📰 Run News (5-Day)
+                  🎬 Generate Studio (TikTok · FB Pro · Reddit)
                 </button>
                 <button
                   style={S.btn('ghost')}
@@ -694,75 +749,167 @@ export default function AdminClient() {
           </div>
         )}
 
-        {/* ==================== TAB 2: APPROVAL & BREAKING 24/7 ==================== */}
+        {/* ==================== TAB 2: APPROVAL 1-PER-1 & BREAKING 24/7 ==================== */}
         {tab === 'approvals' && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
             <div style={S.card}>
-              <h2 style={{ margin: '0 0 12px', fontSize: 16, color: '#fff' }}>
-                ✅ Antrean Approval Visual ({pendingApprovals.length})
-              </h2>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10, marginBottom: 12 }}>
+                <div>
+                  <h2 style={{ margin: 0, fontSize: 16, color: '#fff' }}>
+                    ✅ Approval Konten FB Page 1-per-1 ({pendingApprovals.length})
+                  </h2>
+                  <div style={{ fontSize: 12, color: '#94a3b8', marginTop: 3 }}>
+                    Maks 4 post/hari · English · Link ke <code>evalorahub.vercel.app</code> · Tidak ada yang terpost sebelum kamu klik Approve.
+                  </div>
+                </div>
+                <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                  {[
+                    { id: 'ALL', label: 'Semua' },
+                    { id: 'AI_NEWS', label: '📰 AI News' },
+                    { id: 'JOB_HIGHLIGHT', label: '💼 Job Highlight' },
+                    { id: 'TIPS_COMPARE', label: '🎓 Edukasi' },
+                  ].map((f) => (
+                    <button
+                      key={f.id}
+                      onClick={() => setApprovalFilter(f.id)}
+                      style={{
+                        padding: '5px 11px',
+                        borderRadius: 999,
+                        fontSize: 12,
+                        fontWeight: 700,
+                        cursor: 'pointer',
+                        border: approvalFilter === f.id ? '1px solid #38bdf8' : '1px solid #262b3d',
+                        background: approvalFilter === f.id ? '#0c2744' : '#0b0c12',
+                        color: approvalFilter === f.id ? '#38bdf8' : '#94a3b8',
+                      }}
+                    >
+                      {f.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
               {pendingApprovals.length === 0 ? (
                 <div style={{ color: '#64748b', fontSize: 13, padding: '16px 0' }}>
-                  Belum ada batch menunggu approval. Klik <b>Run Referral (5-Day)</b> atau <b>Run News (5-Day)</b> di tab Co-Pilot untuk membuat antrean baru.
+                  Belum ada draft FB Page menunggu approval. Klik <b>📝 Buat Draft FB (Maks 4/Hari)</b> di tab Co-Pilot untuk membuat draft baru (tidak otomatis terbit).
                 </div>
               ) : (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-                  {pendingApprovals.map((ap) => {
-                    const posts = Array.isArray(ap.posts) ? ap.posts : [];
-                    return (
-                      <div key={ap.id} style={{ background: '#0b0c12', border: '1px solid #262b3d', borderRadius: 12, padding: 14 }}>
-                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8, marginBottom: 10 }}>
-                          <div>
-                            <span style={S.pill('#0c2744', '#38bdf8', '#0284c7')}>{ap.kind.toUpperCase()}</span>
-                            <span style={{ marginLeft: 10, fontWeight: 700, fontSize: 15, color: '#fff' }}>{ap.title}</span>
-                          </div>
-                          <div style={{ display: 'flex', gap: 8 }}>
-                            <button
-                              style={S.btn('success')}
-                              disabled={busyKey === `${ap.id}-approve`}
-                              onClick={() => decideApproval(ap.id, 'approve')}
-                            >
-                              ✅ Approve & Schedule ({posts.length})
-                            </button>
-                            <button
-                              style={S.btn('danger')}
-                              disabled={busyKey === `${ap.id}-reject`}
-                              onClick={() => decideApproval(ap.id, 'reject')}
-                            >
-                              ❌ Reject
-                            </button>
-                          </div>
-                        </div>
+                  {pendingApprovals
+                    .filter((ap) => approvalFilter === 'ALL' || (ap.pillar_type || ap.kind || '').toUpperCase() === approvalFilter)
+                    .map((ap) => {
+                      const pillar = (ap.pillar_type || ap.kind || 'AI_NEWS').toUpperCase();
+                      const pillarStyle =
+                        pillar === 'JOB_HIGHLIGHT'
+                          ? S.pill('#052e16', '#34d399', '#059669')
+                          : pillar === 'TIPS_COMPARE'
+                            ? S.pill('#451a03', '#fbbf24', '#d97706')
+                            : S.pill('#0c2744', '#38bdf8', '#0284c7');
+                      const imgUrl = ap.image_url || ap.posts?.[0]?.image_url || '';
+                      const captionValue = captionDrafts[ap.id] !== undefined ? captionDrafts[ap.id] : (ap.caption || ap.posts?.[0]?.caption || '');
 
-                        {/* Visual Grid of Cover Cards / White Job Cards */}
-                        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))', gap: 10, marginTop: 10 }}>
-                          {posts.slice(0, 12).map((p, idx) => (
-                            <div key={idx} style={{ background: '#12141d', border: '1px solid #1f2433', borderRadius: 10, overflow: 'hidden' }}>
-                              {p.image_url && (
+                      return (
+                        <div
+                          key={ap.id}
+                          style={{
+                            background: '#0b0c12',
+                            border: '1px solid #262b3d',
+                            borderRadius: 14,
+                            padding: 14,
+                            display: 'grid',
+                            gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))',
+                            gap: 16,
+                            alignItems: 'start',
+                          }}
+                        >
+                          {/* Left: Full 4:5 Card Preview */}
+                          <div>
+                            {imgUrl ? (
+                              <a href={imgUrl} target="_blank" rel="noreferrer" title="Buka gambar resolusi penuh">
                                 <img
-                                  src={p.image_url}
-                                  alt={p.job_title || p.cover_headline || 'Cover'}
-                                  style={{ width: '100%', aspectRatio: '4/3', objectFit: 'cover', display: 'block' }}
+                                  src={imgUrl}
+                                  alt={ap.title}
+                                  style={{
+                                    width: '100%',
+                                    maxWidth: 360,
+                                    aspectRatio: '4/5',
+                                    objectFit: 'cover',
+                                    borderRadius: 12,
+                                    border: '1px solid #1f2433',
+                                    display: 'block',
+                                  }}
                                 />
-                              )}
-                              <div style={{ padding: 10 }}>
-                                <div style={{ fontSize: 11, color: '#38bdf8', fontWeight: 700 }}>{p.scheduled_label || 'Instant'}</div>
-                                <div style={{ fontSize: 13, fontWeight: 700, color: '#f8fafc', marginTop: 3 }}>
-                                  {p.job_title || p.cover_headline || p.web_title}
-                                </div>
-                                {p.pay && <div style={{ fontSize: 11, color: '#34d399', marginTop: 2 }}>{p.pay}</div>}
+                              </a>
+                            ) : (
+                              <div style={{ padding: 24, background: '#12141d', borderRadius: 12, color: '#64748b', fontSize: 12 }}>
+                                Tidak ada preview gambar
+                              </div>
+                            )}
+                          </div>
+
+                          {/* Right: Metadata, Editable Caption, & Individual Approve/Reject */}
+                          <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
+                              <span style={pillarStyle}>{pillar.replace('_', ' ')}</span>
+                              <span style={S.pill('#172554', '#93c5fd', '#1d4ed8')}>EN · FB PAGE</span>
+                              <span style={S.pill('#181a24', '#cbd5e1', '#2e3347')}>🗓️ {formatSchedWib(ap.scheduled_for)}</span>
+                            </div>
+
+                            <div style={{ fontWeight: 800, fontSize: 16, color: '#fff', lineHeight: 1.35 }}>
+                              {ap.title}
+                            </div>
+
+                            <div>
+                              <div style={{ fontSize: 11, fontWeight: 700, color: '#94a3b8', marginBottom: 5 }}>
+                                CAPTION FACEBOOK (Bisa langsung diedit sebelum Approve):
+                              </div>
+                              <textarea
+                                rows={7}
+                                value={captionValue}
+                                onChange={(e) => setCaptionDrafts((m) => ({ ...m, [ap.id]: e.target.value }))}
+                                style={{
+                                  ...S.input,
+                                  fontFamily: 'inherit',
+                                  fontSize: 13,
+                                  lineHeight: 1.5,
+                                  resize: 'vertical',
+                                }}
+                              />
+                            </div>
+
+                            <div style={{ fontSize: 11.5, color: '#94a3b8', background: '#11131d', border: '1px solid #1f2433', borderRadius: 8, padding: '8px 10px' }}>
+                              🔗 <b>Target Web:</b> {ap.target_url || 'https://evalorahub.vercel.app'}
+                              <div style={{ color: '#64748b', marginTop: 3 }}>
+                                Catatan: Link ditaruh di bawah caption sampai izin First Comment Meta (<code>pages_manage_engagement</code>) selesai diperbaiki.
                               </div>
                             </div>
-                          ))}
-                        </div>
-                        {posts.length > 12 && (
-                          <div style={{ fontSize: 12, color: '#94a3b8', marginTop: 8 }}>
-                            + {posts.length - 12} post lainnya ikut terjadwal dalam batch ini.
+
+                            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 4 }}>
+                              <button
+                                style={{ ...S.btn('success'), flex: 1 }}
+                                disabled={busyKey === `${ap.id}-approve`}
+                                onClick={() => decideApproval(ap.id, 'approve')}
+                              >
+                                {busyKey === `${ap.id}-approve` ? 'Menjadwalkan...' : '✅ Approve & Jadwalkan (1 Post)'}
+                              </button>
+                              <button
+                                style={S.btn('ghost')}
+                                onClick={() => copyText(captionValue, 'Caption FB')}
+                              >
+                                📋 Copy
+                              </button>
+                              <button
+                                style={S.btn('danger')}
+                                disabled={busyKey === `${ap.id}-reject`}
+                                onClick={() => decideApproval(ap.id, 'reject')}
+                              >
+                                ❌ Tolak
+                              </button>
+                            </div>
                           </div>
-                        )}
-                      </div>
-                    );
-                  })}
+                        </div>
+                      );
+                    })}
                 </div>
               )}
             </div>
@@ -812,6 +959,210 @@ export default function AdminClient() {
                       </button>
                     </div>
                   ))}
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+
+        {/* ==================== TAB 3: STUDIO MULTI-PLATFORM (TIKTOK · FB PRO · REDDIT · THREADS) ==================== */}
+        {tab === 'studio' && (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+            <div style={S.card}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10, marginBottom: 12 }}>
+                <div>
+                  <h2 style={{ margin: 0, fontSize: 16, color: '#fff' }}>
+                    🎬 Studio Multi-Platform Zero-Shooting ({readyStudioPacks.length} Siap Posting)
+                  </h2>
+                  <div style={{ fontSize: 12, color: '#94a3b8', marginTop: 3 }}>
+                    Dual-Track: <b>TikTok 10k & FB Personal = Indonesia</b> · <b>Reddit & Threads = English</b>. 100% aman (tidak auto-post ke akun personal/Reddit).
+                  </div>
+                </div>
+                <button
+                  style={S.btn('primary')}
+                  disabled={busyKey === 'generate_studio_pack'}
+                  onClick={() => queueCommand('generate_studio_pack', 'Generate Paket Studio Baru')}
+                >
+                  🎬 Generate Paket Baru
+                </button>
+              </div>
+
+              {/* Platform Filter Chips */}
+              <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 14 }}>
+                {[
+                  { id: 'ALL', label: `Semua (${studioPacks.length})` },
+                  { id: 'tiktok', label: '🎵 TikTok 10k (ID)' },
+                  { id: 'fb_personal', label: '👤 FB Personal Monet (ID)' },
+                  { id: 'reddit', label: '🟠 Reddit (EN)' },
+                  { id: 'threads', label: '🧵 Threads (EN)' },
+                ].map((f) => (
+                  <button
+                    key={f.id}
+                    onClick={() => setStudioFilter(f.id)}
+                    style={{
+                      padding: '6px 12px',
+                      borderRadius: 999,
+                      fontSize: 12,
+                      fontWeight: 700,
+                      cursor: 'pointer',
+                      border: studioFilter === f.id ? '1px solid #38bdf8' : '1px solid #262b3d',
+                      background: studioFilter === f.id ? '#0c2744' : '#0b0c12',
+                      color: studioFilter === f.id ? '#38bdf8' : '#94a3b8',
+                    }}
+                  >
+                    {f.label}
+                  </button>
+                ))}
+              </div>
+
+              {studioPacks.length === 0 ? (
+                <div style={{ color: '#64748b', fontSize: 13, padding: '16px 0' }}>
+                  Belum ada paket studio. Klik <b>🎬 Generate Paket Baru</b> untuk membuat Carousel 5-Slide, Auto-Scroll Demo, Motion Video + Voiceover, dan draft FB Personal / Reddit.
+                </div>
+              ) : (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+                  {studioPacks
+                    .filter((p) => studioFilter === 'ALL' || p.platform === studioFilter)
+                    .map((pack) => {
+                      const urls = Array.isArray(pack.media_urls) ? pack.media_urls : [];
+                      const isVideo = pack.media_format === 'AUTOSCROLL' || pack.media_format === 'MOTION_VIDEO';
+                      const isCarousel = pack.media_format === 'CAROUSEL';
+                      const isPosted = pack.status === 'posted';
+                      const platBadge = {
+                        tiktok: { label: '🎵 TIKTOK 10K · ID', bg: '#2e1065', color: '#d8b4fe', border: '#7c3aed' },
+                        fb_personal: { label: '👤 FB PERSONAL MONET · ID', bg: '#052e16', color: '#4ade80', border: '#16a34a' },
+                        reddit: { label: '🟠 REDDIT · EN', bg: '#431407', color: '#fdba74', border: '#ea580c' },
+                        threads: { label: '🧵 THREADS · EN', bg: '#1e293b', color: '#e2e8f0', border: '#475569' },
+                      }[pack.platform] || { label: pack.platform.toUpperCase(), bg: '#181a24', color: '#cbd5e1', border: '#334155' };
+
+                      return (
+                        <div
+                          key={pack.id}
+                          style={{
+                            background: '#0b0c12',
+                            border: isPosted ? '1px solid #1e293b' : '1px solid #262b3d',
+                            opacity: isPosted ? 0.65 : 1,
+                            borderRadius: 14,
+                            padding: 15,
+                            display: 'flex',
+                            flexDirection: 'column',
+                            gap: 12,
+                          }}
+                        >
+                          {/* Header Badges */}
+                          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
+                            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
+                              <span style={S.pill(platBadge.bg, platBadge.color, platBadge.border)}>{platBadge.label}</span>
+                              <span style={S.pill('#172554', '#93c5fd', '#1d4ed8')}>{pack.media_format}</span>
+                              {isPosted && <span style={S.pill('#052e16', '#34d399', '#047857')}>✓ SUDAH DIPOSTING</span>}
+                            </div>
+                            <button
+                              style={S.btn(isPosted ? 'ghost' : 'success')}
+                              disabled={busyKey === `st-${pack.id}`}
+                              onClick={() => updateStudioStatus(pack.id, isPosted ? 'ready' : 'posted')}
+                            >
+                              {isPosted ? '↩️ Tandai Belum Posting' : '✅ Tandai Sudah Posting'}
+                            </button>
+                          </div>
+
+                          <div style={{ fontWeight: 800, fontSize: 16, color: '#fff' }}>{pack.title}</div>
+
+                          {/* Media Preview: 5-Slide Carousel */}
+                          {isCarousel && urls.length > 0 && (
+                            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(165px, 1fr))', gap: 8 }}>
+                              {urls.map((u, idx) => (
+                                <div key={idx} style={{ background: '#11131d', borderRadius: 10, overflow: 'hidden', border: '1px solid #1f2433' }}>
+                                  <a href={u} target="_blank" rel="noreferrer">
+                                    <img src={u} alt={`Slide ${idx + 1}`} style={{ width: '100%', aspectRatio: '4/5', objectFit: 'cover', display: 'block' }} />
+                                  </a>
+                                  <div style={{ padding: '6px 8px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 11 }}>
+                                    <span style={{ color: '#94a3b8', fontWeight: 700 }}>Slide {idx + 1}</span>
+                                    <a href={u} download={`tiktok-slide-${idx + 1}.png`} target="_blank" rel="noreferrer" style={{ color: '#38bdf8', textDecoration: 'none', fontWeight: 700 }}>
+                                      ⬇️ Simpan
+                                    </a>
+                                  </div>
+                                </div>
+                              ))}
+                            </div>
+                          )}
+
+                          {/* Media Preview: 9:16 Video Player (Auto-Scroll / Motion Video + Edge-TTS) */}
+                          {isVideo && urls[0] && (
+                            <div style={{ display: 'flex', gap: 16, flexWrap: 'wrap', alignItems: 'flex-start' }}>
+                              <video
+                                src={urls[0]}
+                                controls
+                                playsInline
+                                preload="metadata"
+                                style={{
+                                  width: '100%',
+                                  maxWidth: 270,
+                                  aspectRatio: '9/16',
+                                  borderRadius: 12,
+                                  border: '1px solid #262b3d',
+                                  background: '#000',
+                                }}
+                              />
+                              <div style={{ flex: 1, minWidth: 220, display: 'flex', flexDirection: 'column', gap: 10 }}>
+                                <a
+                                  href={urls[0]}
+                                  download
+                                  target="_blank"
+                                  rel="noreferrer"
+                                  style={{ ...S.btn('primary'), textDecoration: 'none', alignSelf: 'flex-start' }}
+                                >
+                                  ⬇️ Download MP4 Bersih (Tanpa Watermark)
+                                </a>
+                                {pack.extra_text && (
+                                  <div style={{ background: '#11131d', border: '1px solid #1f2433', borderRadius: 10, padding: 10, fontSize: 12.5, color: '#cbd5e1', lineHeight: 1.5 }}>
+                                    <div style={{ fontSize: 11, fontWeight: 700, color: '#38bdf8', marginBottom: 4 }}>CATATAN / SKRIP VOICEOVER:</div>
+                                    {pack.extra_text}
+                                  </div>
+                                )}
+                              </div>
+                            </div>
+                          )}
+
+                          {/* Text / Caption Box */}
+                          <div style={{ background: '#11131d', border: '1px solid #1f2433', borderRadius: 10, padding: 12 }}>
+                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
+                              <span style={{ fontSize: 11, fontWeight: 700, color: '#94a3b8' }}>
+                                {pack.platform === 'reddit' ? 'ISI POST REDDIT (PASTE MANUAL):' : pack.platform === 'fb_personal' ? 'DRAFT STATUS FB PERSONAL (PASTE MANUAL):' : 'CAPTION / TEKS UTAMA:'}
+                              </span>
+                              <button
+                                style={{ ...S.btn('ghost'), padding: '5px 10px', fontSize: 12 }}
+                                onClick={() =>
+                                  copyText(
+                                    pack.platform === 'reddit' ? `${pack.title}\n\n${pack.caption}` : pack.caption,
+                                    `Draft ${pack.platform}`
+                                  )
+                                }
+                              >
+                                📋 Copy Teks
+                              </button>
+                            </div>
+                            <div style={{ whiteSpace: 'pre-wrap', fontSize: 13.5, lineHeight: 1.55, color: '#f1f5f9' }}>
+                              {pack.caption}
+                            </div>
+                          </div>
+
+                          {/* Extra Info / Threads Reply / Safety Note */}
+                          {!isVideo && pack.extra_text && (
+                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap', background: '#121520', border: '1px solid #222738', borderRadius: 10, padding: '9px 12px', fontSize: 12, color: '#94a3b8' }}>
+                              <span>{pack.extra_text}</span>
+                              {pack.platform === 'threads' && (
+                                <button
+                                  style={{ ...S.btn('ghost'), padding: '5px 10px', fontSize: 11.5 }}
+                                  onClick={() => copyText(pack.extra_text, 'Reply Threads')}
+                                >
+                                  📋 Copy Reply Link
+                                </button>
+                              )}
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })}
                 </div>
               )}
             </div>

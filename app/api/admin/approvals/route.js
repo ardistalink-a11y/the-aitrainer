@@ -4,14 +4,48 @@ import { getSupabaseAdmin } from '../../../../lib/adminServer';
 
 export const dynamic = 'force-dynamic';
 
+async function scheduleSingleFbPhoto({ imageUrl, caption, scheduledForIso }) {
+  const pageId = process.env.FB_PAGE_ID;
+  const token = process.env.FB_PAGE_ACCESS_TOKEN;
+  if (!pageId || !token) {
+    throw new Error('FB_PAGE_ID atau FB_PAGE_ACCESS_TOKEN belum diset di Vercel.');
+  }
+
+  // Meta requires scheduled_publish_time to be between +10 minutes and +30 days from now
+  const nowSec = Math.floor(Date.now() / 1000);
+  const targetSec = scheduledForIso ? Math.floor(Date.parse(scheduledForIso) / 1000) : nowSec + 1200;
+  const safeSchedSec = Math.max(nowSec + 900, Number.isFinite(targetSec) ? targetSec : nowSec + 1200);
+
+  const form = new URLSearchParams();
+  form.set('url', imageUrl);
+  form.set('caption', caption || '');
+  form.set('published', 'false');
+  form.set('scheduled_publish_time', String(safeSchedSec));
+  form.set('access_token', token);
+
+  const res = await fetch(`https://graph.facebook.com/v21.0/${pageId}/photos`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: form.toString(),
+  });
+  const data = await res.json();
+  if (!res.ok || data.error) {
+    throw new Error(data.error?.message || `FB Graph API HTTP ${res.status}`);
+  }
+  return {
+    fbPostId: data.post_id || data.id || null,
+    scheduledUnix: safeSchedSec,
+  };
+}
+
 export async function POST(request) {
   if (!isAuthenticatedRequest()) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
 
   try {
-    const { id, action } = await request.json();
-    if (!id || !['approve', 'reject'].includes(action)) {
+    const { id, action, caption, scheduled_for } = await request.json();
+    if (!id || !['approve', 'reject', 'update'].includes(action)) {
       return NextResponse.json({ error: 'Invalid id or action' }, { status: 400 });
     }
 
@@ -23,29 +57,70 @@ export async function POST(request) {
       .single();
 
     if (fetchErr || !item) {
-      return NextResponse.json({ error: 'Approval item not found' }, { status: 404 });
+      return NextResponse.json({ error: 'Konten tidak ditemukan' }, { status: 404 });
     }
 
-    const newStatus = action === 'approve' ? 'approved' : 'rejected';
+    if (action === 'update') {
+      const patch = {};
+      if (typeof caption === 'string') patch.caption = caption;
+      if (typeof scheduled_for === 'string' && scheduled_for) patch.scheduled_for = scheduled_for;
+      await sb.from('admin_approvals').update(patch).eq('id', id);
+      return NextResponse.json({ ok: true, id, updated: true });
+    }
+
+    if (action === 'reject') {
+      await sb
+        .from('admin_approvals')
+        .update({ status: 'rejected', decided_at: new Date().toISOString() })
+        .eq('id', id);
+      return NextResponse.json({ ok: true, id, status: 'rejected' });
+    }
+
+    // action === 'approve' -> Per-item direct scheduling to Facebook Page from Cloud!
+    const finalCaption = typeof caption === 'string' && caption.trim() ? caption.trim() : (item.caption || '');
+    const finalSched = scheduled_for || item.scheduled_for;
+
+    if (item.image_url) {
+      const fbRes = await scheduleSingleFbPhoto({
+        imageUrl: item.image_url,
+        caption: finalCaption,
+        scheduledForIso: finalSched,
+      });
+
+      await sb
+        .from('admin_approvals')
+        .update({
+          status: 'executed',
+          caption: finalCaption,
+          scheduled_for: new Date(fbRes.scheduledUnix * 1000).toISOString(),
+          fb_post_id: fbRes.fbPostId,
+          decided_at: new Date().toISOString(),
+        })
+        .eq('id', id);
+
+      return NextResponse.json({
+        ok: true,
+        id,
+        status: 'executed',
+        fbPostId: fbRes.fbPostId,
+      });
+    }
+
+    // Legacy fallback if an older batch item has resume_url
     await sb
       .from('admin_approvals')
-      .update({ status: newStatus, decided_at: new Date().toISOString() })
+      .update({ status: 'approved', decided_at: new Date().toISOString() })
       .eq('id', id);
 
-    // Queue resume command for local n8n bridge if this approval came from n8n
     if (item.resume_url) {
       await sb.from('admin_commands').insert({
         command: 'resume_approval',
-        payload: {
-          approval_id: item.id,
-          resume_url: item.resume_url,
-          action,
-        },
+        payload: { approval_id: item.id, resume_url: item.resume_url, action: 'approve' },
         status: 'pending',
       });
     }
 
-    return NextResponse.json({ ok: true, id, status: newStatus });
+    return NextResponse.json({ ok: true, id, status: 'approved' });
   } catch (err) {
     return NextResponse.json({ error: err.message }, { status: 500 });
   }

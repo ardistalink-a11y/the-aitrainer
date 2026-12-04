@@ -4,7 +4,15 @@ import { getSupabaseAdmin } from '../../../../lib/adminServer';
 
 export const dynamic = 'force-dynamic';
 
-const ALLOWED = new Set(['run_referral', 'run_news', 'run_breaking', 'run_briefing']);
+const ALLOWED = new Set([
+  'run_referral',
+  'run_news',
+  'run_breaking',
+  'run_briefing',
+  'generate_fb_drafts',
+  'generate_studio_pack',
+  'generate_all',
+]);
 
 export async function POST(request) {
   if (!isAuthenticatedRequest()) {

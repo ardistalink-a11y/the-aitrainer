@@ -25,6 +25,7 @@ export async function GET() {
       totalOpenRes,
       activeRefRes,
       approvalsRes,
+      studioRes,
       heartbeatRes,
       commandsRes,
       chatRes,
@@ -34,7 +35,8 @@ export async function GET() {
       getBreakingNews24h(),
       sb.from('projects').select('id', { count: 'exact', head: true }).eq('status', 'open'),
       sb.from('projects').select('id, platform, project_name, pay, referral_url').eq('is_referral', true).order('created_at', { ascending: false }).limit(50),
-      sb.from('admin_approvals').select('*').order('created_at', { ascending: false }).limit(20),
+      sb.from('admin_approvals').select('*').order('scheduled_for', { ascending: true, nullsFirst: false }).order('created_at', { ascending: false }).limit(40),
+      sb.from('admin_studio_packs').select('*').neq('status', 'archived').order('created_at', { ascending: false }).limit(30),
       sb.from('admin_heartbeat').select('*').eq('id', 'local_n8n').maybeSingle(),
       sb.from('admin_commands').select('*').order('created_at', { ascending: false }).limit(12),
       sb.from('admin_chat_messages').select('*').order('created_at', { ascending: false }).limit(30),
@@ -46,6 +48,8 @@ export async function GET() {
 
     const approvals = approvalsRes.data || [];
     const pendingApprovals = approvals.filter((a) => a.status === 'pending');
+    const studioPacks = studioRes.data || [];
+    const readyStudioPacks = studioPacks.filter((p) => p.status === 'ready');
 
     return NextResponse.json({
       nowWib: formatWib(Date.now()),
@@ -60,12 +64,14 @@ export async function GET() {
         fbScheduled: fb.scheduledCount || 0,
         fbRunwayDays: fb.runwayDays || 0,
         pendingApprovals: pendingApprovals.length,
+        readyStudioPacks: readyStudioPacks.length,
         breaking24h: newsRadar.breaking.length,
       },
       fb,
       highPayJobs,
       activeReferralList: activeRefRes.data || [],
       approvals,
+      studioPacks,
       commands: commandsRes.data || [],
       breakingNews: newsRadar.breaking,
       chatMessages: (chatRes.data || []).reverse(),
