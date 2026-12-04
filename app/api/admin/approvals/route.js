@@ -44,8 +44,8 @@ export async function POST(request) {
   }
 
   try {
-    const { id, action, caption, scheduled_for } = await request.json();
-    if (!id || !['approve', 'approve_concept', 'reject', 'update'].includes(action)) {
+    const { id, action, caption, scheduled_for, style } = await request.json();
+    if (!id || !['approve', 'approve_concept', 'rerender_style', 'reject', 'update'].includes(action)) {
       return NextResponse.json({ error: 'Invalid id or action' }, { status: 400 });
     }
 
@@ -66,6 +66,17 @@ export async function POST(request) {
       if (typeof scheduled_for === 'string' && scheduled_for) patch.scheduled_for = scheduled_for;
       await sb.from('admin_approvals').update(patch).eq('id', id);
       return NextResponse.json({ ok: true, id, updated: true });
+    }
+
+    if (action === 'rerender_style') {
+      const payload = { approval_id: item.id, platform: item.platform };
+      if (typeof style === 'string' && style) payload.style = style;
+      await sb.from('admin_commands').insert({
+        command: 'rerender_style',
+        payload,
+        status: 'pending',
+      });
+      return NextResponse.json({ ok: true, id, queuedRerender: true });
     }
 
     if (action === 'reject') {

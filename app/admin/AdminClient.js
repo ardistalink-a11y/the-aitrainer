@@ -300,13 +300,19 @@ export default function AdminClient() {
       const j = await res.json();
       if (!res.ok) throw new Error(j.error || 'Gagal');
       notify(
-        action === 'approve_concept'
-          ? (j.movedToStudio ? '✅ Konsep disetujui & masuk tab Studio Siap Posting!' : '✅ Konsep disetujui! Studio sedang merender visual/audio untuk item ini.')
-          : action === 'approve'
-            ? (j.publishedWebArticleId ? '✅ Artikel langsung terbit di Website (tab Articles)!' : '✅ Terjadwal langsung ke Facebook Page!')
-            : '🗑️ Konsep/draft dihapus (hemat token render!).'
+        action === 'rerender_style'
+          ? '🎲 Mengganti gaya poster... visual baru muncul otomatis dalam ~6 detik!'
+          : action === 'approve_concept'
+            ? (j.movedToStudio ? '✅ Konsep disetujui & masuk tab Studio Siap Posting!' : '✅ Konsep disetujui! Studio sedang merender visual/audio untuk item ini.')
+            : action === 'approve'
+              ? (j.publishedWebArticleId ? '✅ Artikel langsung terbit di Website (tab Articles)!' : '✅ Terjadwal langsung ke Facebook Page!')
+              : '🗑️ Konsep/draft dihapus (hemat token render!).'
       );
       await fetchOverview(true);
+      if (action === 'rerender_style') {
+        setTimeout(() => fetchOverview(true), 6500);
+        setTimeout(() => fetchOverview(true), 12000);
+      }
     } catch (e) {
       notify('⚠️ ' + e.message);
     } finally {
@@ -871,6 +877,9 @@ export default function AdminClient() {
                                   <span style={S.pill('#FFFFFF', C.muted, C.sandStrong)}>FB PAGE · EN</span>
                                 </>
                               )}
+                              {ap.concept_outline?.render_style_label && (
+                                <span style={S.pill('#EFE8DA', C.ink, C.sandStrong)}>🎨 {ap.concept_outline.render_style_label}</span>
+                              )}
                             </div>
                             <div style={{ fontFamily: FONT_SERIF, fontSize: 26, color: C.ink, lineHeight: 1.2 }}>
                               {isWebArticle ? (ap.concept_outline?.headline_en || ap.title) : ap.title}
@@ -895,6 +904,14 @@ export default function AdminClient() {
                                 {busyKey === `${ap.id}-approve`
                                   ? (isWebArticle ? 'Menerbitkan...' : 'Menjadwalkan...')
                                   : (isWebArticle ? '✅ Approve & Terbitkan ke Web (Articles)' : '✅ Approve & Jadwalkan (1 Post)')}
+                              </button>
+                              <button
+                                style={S.btn('ghost')}
+                                disabled={busyKey === `${ap.id}-rerender_style`}
+                                onClick={() => decideApproval(ap.id, 'rerender_style')}
+                                title="Render ulang poster ini dengan gaya desain lain"
+                              >
+                                {busyKey === `${ap.id}-rerender_style` ? '⏳ Mengganti...' : '🎲 Ganti Gaya'}
                               </button>
                               <button style={S.btn('ghost')} onClick={() => copyText(captionValue, 'Caption')}>📋 Copy</button>
                               <button
