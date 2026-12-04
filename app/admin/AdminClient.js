@@ -303,7 +303,7 @@ export default function AdminClient() {
         action === 'approve_concept'
           ? (j.movedToStudio ? '✅ Konsep disetujui & masuk tab Studio Siap Posting!' : '✅ Konsep disetujui! Studio sedang merender visual/audio untuk item ini.')
           : action === 'approve'
-            ? '✅ Terjadwal langsung ke Facebook Page!'
+            ? (j.publishedWebArticleId ? '✅ Artikel langsung terbit di Website (tab Articles)!' : '✅ Terjadwal langsung ke Facebook Page!')
             : '🗑️ Konsep/draft dihapus (hemat token render!).'
       );
       await fetchOverview(true);
@@ -593,6 +593,7 @@ export default function AdminClient() {
               {/* Separate Platform Sub-Tabs */}
               <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 18, paddingBottom: 14, borderBottom: `1px solid ${C.sand}` }}>
                 {[
+                  { id: 'web_article', label: '📝 Artikel Web' },
                   { id: 'fb_page', label: '📘 FB Page' },
                   { id: 'tiktok', label: '🎵 TikTok 10k' },
                   { id: 'fb_personal', label: '👤 FB Personal' },
@@ -831,6 +832,7 @@ export default function AdminClient() {
                   {pendingApprovals
                     .filter((ap) => approvalFilter === 'ALL' || (ap.pillar_type || ap.kind || '').toUpperCase() === approvalFilter)
                     .map((ap) => {
+                      const isWebArticle = ap.platform === 'web_article' || ap.media_format === 'WEB_ARTICLE';
                       const imgUrl = ap.image_url || ap.posts?.[0]?.image_url || '';
                       const captionValue = captionDrafts[ap.id] !== undefined ? captionDrafts[ap.id] : (ap.caption || '');
                       return (
@@ -852,7 +854,7 @@ export default function AdminClient() {
                                 <img
                                   src={imgUrl}
                                   alt={ap.title}
-                                  style={{ width: '100%', maxWidth: 360, aspectRatio: '4/5', objectFit: 'cover', borderRadius: 14, border: `1px solid ${C.sand}`, display: 'block' }}
+                                  style={{ width: '100%', maxWidth: isWebArticle ? 460 : 360, aspectRatio: isWebArticle ? '16/9' : '4/5', objectFit: 'cover', borderRadius: 14, border: `1px solid ${C.sand}`, display: 'block' }}
                                 />
                               </a>
                             ) : (
@@ -861,10 +863,18 @@ export default function AdminClient() {
                           </div>
                           <div style={{ display: 'flex', flexDirection: 'column', gap: 11 }}>
                             <div style={{ display: 'flex', gap: 7, flexWrap: 'wrap' }}>
-                              <span style={S.pill(C.forestSoft, C.forestDark, C.forestBorder)}>🗓️ {formatSchedWib(ap.scheduled_for)}</span>
-                              <span style={S.pill('#FFFFFF', C.muted, C.sandStrong)}>FB PAGE · EN</span>
+                              {isWebArticle ? (
+                                <span style={S.pill(C.forestSoft, C.forestDark, C.forestBorder)}>📝 ARTIKEL WEBSITE · EN</span>
+                              ) : (
+                                <>
+                                  <span style={S.pill(C.forestSoft, C.forestDark, C.forestBorder)}>🗓️ {formatSchedWib(ap.scheduled_for)}</span>
+                                  <span style={S.pill('#FFFFFF', C.muted, C.sandStrong)}>FB PAGE · EN</span>
+                                </>
+                              )}
                             </div>
-                            <div style={{ fontFamily: FONT_SERIF, fontSize: 26, color: C.ink, lineHeight: 1.2 }}>{ap.title}</div>
+                            <div style={{ fontFamily: FONT_SERIF, fontSize: 26, color: C.ink, lineHeight: 1.2 }}>
+                              {isWebArticle ? (ap.concept_outline?.headline_en || ap.title) : ap.title}
+                            </div>
                             <textarea
                               rows={7}
                               value={captionValue}
@@ -872,7 +882,9 @@ export default function AdminClient() {
                               style={{ ...S.input, fontSize: 13.5, lineHeight: 1.55, resize: 'vertical' }}
                             />
                             <div style={{ fontSize: 12, color: C.muted, background: '#FFFFFF', border: `1px solid ${C.sand}`, borderRadius: 10, padding: '8px 11px' }}>
-                              🔗 Link diarahkan ke <b>{ap.target_url || 'https://evalorahub.vercel.app'}</b> (siap dipindah ke First Comment setelah izin Meta beres).
+                              {isWebArticle
+                                ? '🌐 Klik Approve untuk langsung menerbitkan artikel ini ke tab Articles di evalorahub.vercel.app.'
+                                : `🔗 Link diarahkan ke ${ap.target_url || 'https://evalorahub.vercel.app'} (siap dipindah ke First Comment setelah izin Meta beres).`}
                             </div>
                             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
                               <button
@@ -880,7 +892,9 @@ export default function AdminClient() {
                                 disabled={busyKey === `${ap.id}-approve`}
                                 onClick={() => decideApproval(ap.id, 'approve')}
                               >
-                                {busyKey === `${ap.id}-approve` ? 'Menjadwalkan...' : '✅ Approve & Jadwalkan (1 Post)'}
+                                {busyKey === `${ap.id}-approve`
+                                  ? (isWebArticle ? 'Menerbitkan...' : 'Menjadwalkan...')
+                                  : (isWebArticle ? '✅ Approve & Terbitkan ke Web (Articles)' : '✅ Approve & Jadwalkan (1 Post)')}
                               </button>
                               <button style={S.btn('ghost')} onClick={() => copyText(captionValue, 'Caption')}>📋 Copy</button>
                               <button

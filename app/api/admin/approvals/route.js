@@ -115,9 +115,48 @@ export async function POST(request) {
       return NextResponse.json({ ok: true, id, status: 'concept_approved', queuedRender: true });
     }
 
-    // action === 'approve' -> Per-item direct scheduling to Facebook Page from Cloud!
+    // action === 'approve' -> Per-item direct publishing from Cloud!
     const finalCaption = typeof caption === 'string' && caption.trim() ? caption.trim() : (item.caption || '');
     const finalSched = scheduled_for || item.scheduled_for;
+
+    // Website Article (`web_article`) -> Publish directly to `news_posts` on evalorahub.vercel.app/?tab=articles!
+    if (item.platform === 'web_article' || item.media_format === 'WEB_ARTICLE') {
+      const outline = item.concept_outline || {};
+      const webTitle = outline.headline_en || item.title;
+      const { data: artRow, error: artErr } = await sb
+        .from('news_posts')
+        .insert({
+          title: webTitle,
+          summary: finalCaption,
+          tag: outline.tag || 'Remote Tips',
+          source_name: 'EvaloraHub · Lora',
+          source_url: '',
+          image_url: item.image_url || null,
+          is_breaking: false,
+          status: 'published',
+          published_at: new Date().toISOString(),
+        })
+        .select('id')
+        .single();
+
+      if (artErr) throw new Error(`Gagal terbit ke website: ${artErr.message}`);
+
+      await sb
+        .from('admin_approvals')
+        .update({
+          status: 'executed',
+          caption: finalCaption,
+          decided_at: new Date().toISOString(),
+        })
+        .eq('id', id);
+
+      return NextResponse.json({
+        ok: true,
+        id,
+        status: 'executed',
+        publishedWebArticleId: artRow?.id,
+      });
+    }
 
     if (item.image_url) {
       const fbRes = await scheduleSingleFbPhoto({
