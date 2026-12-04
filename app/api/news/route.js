@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 
-export const revalidate = 1800; // Cache on CDN for 30 minutes
+export const revalidate = 300; // Refresh CDN every 5 minutes so scheduled news posts appear promptly
 
 const FEEDS = [
   {
@@ -157,7 +157,8 @@ async function fetchEvaloraNewsPosts() {
   const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
   if (!url || !key) return [];
   try {
-    const endpoint = `${url.replace(/\/+$/, '')}/rest/v1/news_posts?select=id,title,summary,tag,source_name,source_url,image_url,is_breaking,published_at&status=eq.published&order=published_at.desc&limit=16`;
+    const nowIso = encodeURIComponent(new Date().toISOString());
+    const endpoint = `${url.replace(/\/+$/, '')}/rest/v1/news_posts?select=id,title,summary,tag,source_name,source_url,image_url,is_breaking,published_at&status=eq.published&or=(published_at.is.null,published_at.lte.${nowIso})&order=published_at.desc&limit=20`;
     const res = await fetch(endpoint, {
       headers: { apikey: key, Authorization: `Bearer ${key}` },
       next: { revalidate: 300 },
@@ -184,6 +185,43 @@ async function fetchEvaloraNewsPosts() {
   }
 }
 
+const STOP_WORDS = new Set([
+  'about', 'after', 'amid', 'behind', 'beyond', 'could', 'from', 'into', 'more', 'over',
+  'that', 'their', 'these', 'this', 'under', 'what', 'when', 'where', 'which', 'while',
+  'will', 'with', 'your', 'news', 'breaking', 'report', 'update', 'says', 'experts',
+]);
+
+function titleTokens(title) {
+  return new Set(
+    String(title || '')
+      .toLowerCase()
+      .replace(/[^a-z0-9\s]/g, ' ')
+      .split(/\s+/)
+      .filter((w) => w.length >= 4 && !STOP_WORDS.has(w))
+  );
+}
+
+function isNearDuplicate(candidate, kept) {
+  const candUrl = String(candidate.url || '').split('?')[0].replace(/\/+$/, '').toLowerCase();
+  const candTokens = titleTokens(candidate.title);
+  for (const prev of kept) {
+    if (
+      candUrl &&
+      !candUrl.includes('evalorahub.vercel.app') &&
+      candUrl === String(prev.url || '').split('?')[0].replace(/\/+$/, '').toLowerCase()
+    ) {
+      return true;
+    }
+    const prevTokens = titleTokens(prev.title);
+    if (!candTokens.size || !prevTokens.size) continue;
+    let inter = 0;
+    for (const t of candTokens) if (prevTokens.has(t)) inter++;
+    const minLen = Math.min(candTokens.size, prevTokens.size);
+    if (inter >= 3 && inter / minLen >= 0.5) return true;
+  }
+  return false;
+}
+
 export async function GET() {
   const [editorialPosts, ...results] = await Promise.all([
     fetchEvaloraNewsPosts(),
@@ -207,6 +245,7 @@ export async function GET() {
   const articles = [];
   for (const item of editorialPosts) {
     const key = item.title.toLowerCase().slice(0, 58);
+    if (seen.has(key) || isNearDuplicate(item, articles)) continue;
     seen.add(key);
     articles.push(item);
   }
@@ -215,7 +254,7 @@ export async function GET() {
     if (res.status !== 'fulfilled') continue;
     for (const item of res.value) {
       const key = item.title.toLowerCase().slice(0, 58);
-      if (seen.has(key)) continue;
+      if (seen.has(key) || isNearDuplicate(item, rssArticles)) continue;
       seen.add(key);
       rssArticles.push(item);
     }

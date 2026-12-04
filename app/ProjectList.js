@@ -212,7 +212,7 @@ export default function ProjectList() {
   const [platforms, setPlatforms] = useState([]);
   const [role, setRole] = useState('');
   const [mine, setMine] = useState('all');
-  const [sortBy, setSortBy] = useState('last_seen');
+  const [sortBy, setSortBy] = useState('created_at');
   const [includeWorldwide, setIncludeWorldwide] = useState(false);
   const [onlyNew, setOnlyNew] = useState(false);
   const [onlyWithPay, setOnlyWithPay] = useState(false);
@@ -275,7 +275,7 @@ export default function ProjectList() {
       onlyWithPay ||
       onlyRemote ||
       showClosed ||
-      sortBy !== 'last_seen'
+      sortBy !== 'created_at'
   );
 
   // Hydrate filters & tab from URL
@@ -319,7 +319,7 @@ export default function ProjectList() {
     if (includeWorldwide && isSpecificCountry) params.set('ww', '1');
     if (platform) params.set('platform', platform);
     if (role) params.set('role', role);
-    if (sortBy !== 'last_seen') params.set('sort', sortBy);
+    if (sortBy !== 'created_at') params.set('sort', sortBy);
     if (onlyNew) params.set('new', '1');
     if (onlyWithPay) params.set('pay', '1');
     if (onlyRemote) params.set('remote', '1');
@@ -609,7 +609,7 @@ export default function ProjectList() {
     setPlatform('');
     setRole('');
     setMine('all');
-    setSortBy('last_seen');
+    setSortBy('created_at');
     setOnlyNew(false);
     setOnlyWithPay(false);
     setOnlyRemote(false);
@@ -1095,8 +1095,8 @@ export default function ProjectList() {
                     <div className="sort-wrap">
                       <span className="sort-label">SORT</span>
                       <select value={sortBy} onChange={(e) => change(setSortBy)(e.target.value)} aria-label="Sort projects">
-                        <option value="last_seen">Recently verified</option>
                         <option value="created_at">Newest added</option>
+                        <option value="last_seen">Recently verified</option>
                         <option value="pay">Listed pay first</option>
                       </select>
                     </div>

@@ -285,7 +285,7 @@ async function fetchMicro1SitemapItem(sourceUrl) {
           'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
           Accept: 'text/html,application/xhtml+xml',
         },
-        signal: AbortSignal.timeout(20000),
+        signal: AbortSignal.timeout(12000),
       });
       if (!res.ok) return null;
       const html = await res.text();
@@ -358,99 +358,145 @@ async function scrapeMicro1FromSitemap() {
   if (!urls.length) throw new Error('micro1 sitemap kosong');
 
   const items = [];
-  const batchSize = 8;
+  const batchSize = 12;
   for (let i = 0; i < urls.length; i += batchSize) {
     const batch = await Promise.all(urls.slice(i, i + batchSize).map(fetchMicro1SitemapItem));
     items.push(...batch.filter(Boolean));
-    if (i + batchSize < urls.length) await sleep(120);
+    if (i + batchSize < urls.length) await sleep(80);
   }
   return items;
+}
+
+function mapMicro1PortalJobs(allJobs) {
+  return allJobs
+    .map((job) => {
+      const title = clean(job.job_name);
+      let sourceUrl = clean(job.apply_url) || (job.job_id ? `https://jobs.micro1.ai/post/${job.job_id}` : null);
+      if (sourceUrl) {
+        try {
+          const u = new URL(sourceUrl);
+          u.search = '';
+          u.hash = '';
+          sourceUrl = u.href;
+        } catch {}
+      }
+      if (!title || !sourceUrl) return null;
+
+      const locRaw = clean(job.location_type) || 'Remote';
+      const explicitCodes = extractCountryCodes(`${title} ${locRaw}`, { allowWorldwide: false });
+      const isGenericRemote = !explicitCodes.length && /\b(?:remote|world\s*wide|global|anywhere)\b/i.test(locRaw);
+      const countryCodes = explicitCodes.length ? explicitCodes : (isGenericRemote ? MICRO1_COUNTRIES : []);
+      const explicitNames = explicitCodes.map((c) => countries.getName(c, 'en')).filter(Boolean);
+      const displayLoc = explicitNames.length
+        ? `${explicitNames.slice(0, 4).join(' / ')}${explicitNames.length > 4 ? ` +${explicitNames.length - 4} more` : ''} (Remote)`
+        : 'Worldwide (Remote)';
+
+      return {
+        project_name: title,
+        task_type: formatMicro1Domain(job.domain_slug) || clean(job.role_type) || null,
+        country: displayLoc,
+        raw_location: displayLoc,
+        country_codes: countryCodes,
+        work_mode: /onsite|on-site/i.test(locRaw) ? 'On-site' : (/hybrid/i.test(locRaw) ? 'Hybrid' : 'Remote'),
+        pay: extractMicro1Pay(job),
+        source_url: sourceUrl,
+      };
+    })
+    .filter(Boolean);
+}
+
+async function fetchMicro1PortalDirect() {
+  const endpoint = 'https://prod-api.micro1.ai/api/v1/job/portal';
+  const limit = 100;
+  const out = [];
+  let pageNum = 1;
+  let total = Infinity;
+  while (out.length < total && pageNum <= 25) {
+    const res = await fetch(`${endpoint}?page=${pageNum}&limit=${limit}`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Accept: 'application/json',
+        Origin: 'https://jobs.micro1.ai',
+        Referer: 'https://jobs.micro1.ai/',
+        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
+      },
+      body: JSON.stringify({ action: 'get_all_jobs', filters: {} }),
+      signal: AbortSignal.timeout(20000),
+    });
+    if (!res.ok) throw new Error('HTTP ' + res.status + ' dari micro1 portal direct API');
+    const json = await res.json();
+    const batch = Array.isArray(json?.data) ? json.data : [];
+    total = Number(json?.total) || batch.length;
+    if (!batch.length) break;
+    out.push(...batch);
+    if (batch.length < limit) break;
+    pageNum++;
+  }
+  return mapMicro1PortalJobs(out);
 }
 
 async function scrapeMicro1(page) {
   let items = [];
 
-  // Tier 1: Portal JSON API lewat konteks Chromium (cepat & punya tarif gaji terstruktur)
+  // Tier 1: Direct Node fetch ke micro1 portal API (paling cepat & tahan timeout browser)
   try {
-    await page.goto('https://jobs.micro1.ai/', { waitUntil: 'domcontentloaded', timeout: 60000 });
-    await page.waitForTimeout(2000);
+    items = await fetchMicro1PortalDirect();
+    console.log('micro1: ' + items.length + ' listing terbaca dari direct portal API');
+  } catch (directErr) {
+    console.warn('micro1 direct API gagal (' + directErr.message + '), mencoba lewat Chromium...');
+    // Tier 2: Portal JSON API lewat konteks Chromium
+    try {
+      await page.goto('https://jobs.micro1.ai/', { waitUntil: 'domcontentloaded', timeout: 60000 });
+      await page.waitForTimeout(2000);
 
-    const allJobs = await page.evaluate(async () => {
-      const endpoint = 'https://prod-api.micro1.ai/api/v1/job/portal';
-      const limit = 100;
-      const out = [];
-      let pageNum = 1;
-      let total = Infinity;
-      while (out.length < total && pageNum <= 20) {
-        const res = await fetch(`${endpoint}?page=${pageNum}&limit=${limit}`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-          body: JSON.stringify({ action: 'get_all_jobs', filters: {} }),
-        });
-        if (!res.ok) throw new Error('HTTP ' + res.status + ' dari micro1 portal API');
-        const json = await res.json();
-        const batch = Array.isArray(json?.data) ? json.data : [];
-        total = Number(json?.total) || batch.length;
-        if (!batch.length) break;
-        out.push(...batch);
-        if (batch.length < limit) break;
-        pageNum++;
-      }
-      return out;
-    });
-
-    items = allJobs
-      .map((job) => {
-        const title = clean(job.job_name);
-        let sourceUrl = clean(job.apply_url) || (job.job_id ? `https://jobs.micro1.ai/post/${job.job_id}` : null);
-        if (sourceUrl) {
-          try {
-            const u = new URL(sourceUrl);
-            u.search = '';
-            u.hash = '';
-            sourceUrl = u.href;
-          } catch {}
+      const allJobs = await page.evaluate(async () => {
+        const endpoint = 'https://prod-api.micro1.ai/api/v1/job/portal';
+        const limit = 100;
+        const out = [];
+        let pageNum = 1;
+        let total = Infinity;
+        while (out.length < total && pageNum <= 25) {
+          const res = await fetch(`${endpoint}?page=${pageNum}&limit=${limit}`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+            body: JSON.stringify({ action: 'get_all_jobs', filters: {} }),
+          });
+          if (!res.ok) throw new Error('HTTP ' + res.status + ' dari micro1 portal API');
+          const json = await res.json();
+          const batch = Array.isArray(json?.data) ? json.data : [];
+          total = Number(json?.total) || batch.length;
+          if (!batch.length) break;
+          out.push(...batch);
+          if (batch.length < limit) break;
+          pageNum++;
         }
-        if (!title || !sourceUrl) return null;
+        return out;
+      });
 
-        const locRaw = clean(job.location_type) || 'Remote';
-        const explicitCodes = extractCountryCodes(`${title} ${locRaw}`, { allowWorldwide: false });
-        const isGenericRemote = !explicitCodes.length && /\b(?:remote|world\s*wide|global|anywhere)\b/i.test(locRaw);
-        const countryCodes = explicitCodes.length ? explicitCodes : (isGenericRemote ? MICRO1_COUNTRIES : []);
-        const explicitNames = explicitCodes.map((c) => countries.getName(c, 'en')).filter(Boolean);
-        const displayLoc = explicitNames.length
-          ? `${explicitNames.slice(0, 4).join(' / ')}${explicitNames.length > 4 ? ` +${explicitNames.length - 4} more` : ''} (Remote)`
-          : 'Worldwide (Remote)';
-
-        return {
-          project_name: title,
-          task_type: formatMicro1Domain(job.domain_slug) || clean(job.role_type) || null,
-          country: displayLoc,
-          raw_location: displayLoc,
-          country_codes: countryCodes,
-          work_mode: /onsite|on-site/i.test(locRaw) ? 'On-site' : (/hybrid/i.test(locRaw) ? 'Hybrid' : 'Remote'),
-          pay: extractMicro1Pay(job),
-          source_url: sourceUrl,
-        };
-      })
-      .filter(Boolean);
-    console.log('micro1: ' + items.length + ' listing terbaca dari portal API');
-  } catch (apiErr) {
-    console.warn('micro1 portal API gagal (' + apiErr.message + '), beralih ke fallback sitemap...');
-    items = await scrapeMicro1FromSitemap();
-    console.log('micro1: ' + items.length + ' listing terbaca dari fallback sitemap');
+      items = mapMicro1PortalJobs(allJobs);
+      console.log('micro1: ' + items.length + ' listing terbaca dari Chromium portal API');
+    } catch (apiErr) {
+      // Tier 3: Fallback sitemap publik
+      console.warn('micro1 Chromium API gagal (' + apiErr.message + '), beralih ke fallback sitemap...');
+      items = await scrapeMicro1FromSitemap();
+      console.log('micro1: ' + items.length + ' listing terbaca dari fallback sitemap');
+    }
   }
 
-  if (!items.length) throw new Error('micro1 tidak menghasilkan listing valid (API & sitemap)');
+  if (!items.length) throw new Error('micro1 tidak menghasilkan listing valid (direct API, Chromium & sitemap)');
   await savePlatform('micro1', items);
 }
 
-const browser = await chromium.launch();
-const context = await browser.newContext({
-  userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
-  locale: 'en-US',
-});
-const page = await context.newPage();
+const onlyMicro1 = process.argv.includes('--only-micro1');
+const browser = onlyMicro1 ? null : await chromium.launch();
+const context = browser
+  ? await browser.newContext({
+      userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
+      locale: 'en-US',
+    })
+  : null;
+const page = context ? await context.newPage() : null;
 const failed = [];
 try {
   try {
@@ -459,7 +505,7 @@ try {
     console.error('micro1 GAGAL:', error.message);
     failed.push('micro1');
   }
-  for (const source of SOURCES) {
+  for (const source of (onlyMicro1 ? [] : SOURCES)) {
     try {
       const jobs = await scrapeSource(page, source);
       let items = jobs.map((job) => toItem(job, source)).filter((item) => item.project_name && item.source_url);
@@ -479,7 +525,7 @@ try {
     }
   }
 } finally {
-  await browser.close();
+  if (browser) await browser.close();
 }
 
 if (failed.length) {
