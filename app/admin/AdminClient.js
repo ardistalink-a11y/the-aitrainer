@@ -139,6 +139,8 @@ export default function AdminClient() {
 
   const [busyKey, setBusyKey] = useState('');
   const [captionDrafts, setCaptionDrafts] = useState({});
+  const [rejectOpenId, setRejectOpenId] = useState('');
+  const [rejectNote, setRejectNote] = useState('');
   const [conceptPlatformTab, setConceptPlatformTab] = useState('fb_page');
   const [approvalFilter, setApprovalFilter] = useState('ALL');
   const [studioFilter, setStudioFilter] = useState('ALL');
@@ -284,7 +286,7 @@ export default function AdminClient() {
     }
   }
 
-  async function decideApproval(id, action) {
+  async function decideApproval(id, action, extra = {}) {
     setBusyKey(`${id}-${action}`);
     try {
       const editedCaption = captionDrafts[id];
@@ -294,24 +296,29 @@ export default function AdminClient() {
         body: JSON.stringify({
           id,
           action,
+          ...extra,
           ...(typeof editedCaption === 'string' ? { caption: editedCaption } : {}),
         }),
       });
       const j = await res.json();
       if (!res.ok) throw new Error(j.error || 'Gagal');
+      setRejectOpenId('');
+      setRejectNote('');
       notify(
-        action === 'rerender_style'
-          ? '🎲 Mengganti gaya poster... visual baru muncul otomatis dalam ~6 detik!'
+        j.rejectedPosterOnly || action === 'rerender_style'
+          ? '🎨 Poster ditolak — konten tetap disimpan! Studio sedang merender visual baru sesuai catatanmu (~7 detik)...'
           : action === 'approve_concept'
             ? (j.movedToStudio ? '✅ Konsep disetujui & masuk tab Studio Siap Posting!' : '✅ Konsep disetujui! Studio sedang merender visual/audio untuk item ini.')
             : action === 'approve'
               ? (j.publishedWebArticleId ? '✅ Artikel langsung terbit di Website (tab Articles)!' : '✅ Terjadwal langsung ke Facebook Page!')
-              : '🗑️ Konsep/draft dihapus (hemat token render!).'
+              : j.rejectTarget === 'both'
+                ? '🗑️ Konten & poster dihapus. Catatan sudah disimpan biar AI tidak mengulangi!'
+                : '✍️ Isi konten ditolak & dicatat — AI akan menghindari topik/gaya ini di pengajuan berikutnya!'
       );
       await fetchOverview(true);
-      if (action === 'rerender_style') {
+      if (j.rejectedPosterOnly || action === 'rerender_style') {
         setTimeout(() => fetchOverview(true), 6500);
-        setTimeout(() => fetchOverview(true), 12000);
+        setTimeout(() => fetchOverview(true), 13000);
       }
     } catch (e) {
       notify('⚠️ ' + e.message);
@@ -773,11 +780,52 @@ export default function AdminClient() {
                             <button
                               style={S.btn('danger')}
                               disabled={busyKey === `${c.id}-reject`}
-                              onClick={() => decideApproval(c.id, 'reject')}
+                              onClick={() => {
+                                setRejectOpenId(rejectOpenId === c.id ? '' : c.id);
+                                setRejectNote('');
+                              }}
                             >
                               🗑️ Tolak Konsep
                             </button>
                           </div>
+                          {rejectOpenId === c.id && (
+                            <div style={{ background: '#FFFDF9', border: `1.5px solid ${C.terracottaBorder}`, borderRadius: 12, padding: 12, display: 'flex', flexDirection: 'column', gap: 9 }}>
+                              <div style={{ fontSize: 12.5, fontWeight: 700, color: C.ink }}>Kenapa konsep ini ditolak? (Biar AI makin paham seleramu)</div>
+                              <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                                {['Topik kurang menarik', 'Terlalu kaku/teknis', 'Sudah sering dibahas', 'Kurang relevan'].map((chip) => (
+                                  <button
+                                    key={chip}
+                                    type="button"
+                                    onClick={() => setRejectNote(chip)}
+                                    style={{
+                                      padding: '5px 10px', borderRadius: 999, fontSize: 11.5, fontWeight: 700, cursor: 'pointer',
+                                      border: `1px solid ${rejectNote === chip ? C.black : C.sandStrong}`,
+                                      background: rejectNote === chip ? C.black : C.surfaceSoft,
+                                      color: rejectNote === chip ? '#FFFDF9' : C.ink,
+                                    }}
+                                  >
+                                    {chip}
+                                  </button>
+                                ))}
+                              </div>
+                              <input
+                                value={rejectNote}
+                                onChange={(e) => setRejectNote(e.target.value)}
+                                placeholder="Catatan tambahan (opsional)..."
+                                style={{ ...S.input, fontSize: 12.5, padding: '8px 10px' }}
+                              />
+                              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                                <button
+                                  style={S.btn('danger')}
+                                  disabled={busyKey === `${c.id}-reject`}
+                                  onClick={() => decideApproval(c.id, 'reject', { reject_target: 'content', reject_reason: rejectNote })}
+                                >
+                                  ✍️ Konfirmasi Tolak Isi Konsep
+                                </button>
+                                <button style={S.btn('ghost')} onClick={() => setRejectOpenId('')}>Batal</button>
+                              </div>
+                            </div>
+                          )}
                         </div>
                       );
                     })}
@@ -917,11 +965,70 @@ export default function AdminClient() {
                               <button
                                 style={S.btn('danger')}
                                 disabled={busyKey === `${ap.id}-reject`}
-                                onClick={() => decideApproval(ap.id, 'reject')}
+                                onClick={() => {
+                                  setRejectOpenId(rejectOpenId === ap.id ? '' : ap.id);
+                                  setRejectNote('');
+                                }}
                               >
-                                🗑️ Tolak
+                                🗑️ Tolak / Revisi
                               </button>
                             </div>
+                            {rejectOpenId === ap.id && (
+                              <div style={{ background: '#FFFDF9', border: `1.5px solid ${C.terracottaBorder}`, borderRadius: 14, padding: 14, display: 'flex', flexDirection: 'column', gap: 10 }}>
+                                <div style={{ fontSize: 13, fontWeight: 800, color: C.ink }}>
+                                  Yang mau ditolak / direvisi bagian mana?
+                                </div>
+                                <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                                  {['Ganti foto nyata', 'Ganti ilustrasi', 'Jangan gelap', 'Minim teks', 'Pakai foto Lora', 'Topik kurang pas'].map((chip) => (
+                                    <button
+                                      key={chip}
+                                      type="button"
+                                      onClick={() => setRejectNote(chip)}
+                                      style={{
+                                        padding: '5px 10px', borderRadius: 999, fontSize: 11.5, fontWeight: 700, cursor: 'pointer',
+                                        border: `1px solid ${rejectNote === chip ? C.black : C.sandStrong}`,
+                                        background: rejectNote === chip ? C.black : C.surfaceSoft,
+                                        color: rejectNote === chip ? '#FFFDF9' : C.ink,
+                                      }}
+                                    >
+                                      {chip}
+                                    </button>
+                                  ))}
+                                </div>
+                                <input
+                                  value={rejectNote}
+                                  onChange={(e) => setRejectNote(e.target.value)}
+                                  placeholder="Catatan revisi (opsional), misal: ganti jadi foto terang / ganti ilustrasi..."
+                                  style={{ ...S.input, fontSize: 12.5, padding: '8px 11px' }}
+                                />
+                                <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                                  <button
+                                    style={{ ...S.btn('primary'), padding: '9px 14px', fontSize: 12.5 }}
+                                    disabled={busyKey === `${ap.id}-reject`}
+                                    onClick={() => decideApproval(ap.id, 'reject', { reject_target: 'poster', reject_reason: rejectNote })}
+                                  >
+                                    🎨 Tolak Posternya Saja (Revisi Visual)
+                                  </button>
+                                  <button
+                                    style={{ ...S.btn('danger'), padding: '9px 14px', fontSize: 12.5 }}
+                                    disabled={busyKey === `${ap.id}-reject`}
+                                    onClick={() => decideApproval(ap.id, 'reject', { reject_target: 'content', reject_reason: rejectNote })}
+                                  >
+                                    ✍️ Tolak Isi Kontennya
+                                  </button>
+                                  <button
+                                    style={{ ...S.btn('ghost'), padding: '9px 13px', fontSize: 12.5 }}
+                                    disabled={busyKey === `${ap.id}-reject`}
+                                    onClick={() => decideApproval(ap.id, 'reject', { reject_target: 'both', reject_reason: rejectNote })}
+                                  >
+                                    🗑️ Tolak Keduanya
+                                  </button>
+                                  <button style={{ ...S.btn('ghost'), padding: '9px 12px', fontSize: 12.5 }} onClick={() => setRejectOpenId('')}>
+                                    Batal
+                                  </button>
+                                </div>
+                              </div>
+                            )}
                           </div>
                         </div>
                       );

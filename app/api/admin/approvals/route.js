@@ -44,7 +44,7 @@ export async function POST(request) {
   }
 
   try {
-    const { id, action, caption, scheduled_for, style } = await request.json();
+    const { id, action, caption, scheduled_for, style, reject_target, reject_reason } = await request.json();
     if (!id || !['approve', 'approve_concept', 'rerender_style', 'reject', 'update'].includes(action)) {
       return NextResponse.json({ error: 'Invalid id or action' }, { status: 400 });
     }
@@ -69,6 +69,11 @@ export async function POST(request) {
     }
 
     if (action === 'rerender_style') {
+      const nextOutline = {
+        ...(item.concept_outline || {}),
+        ...(typeof reject_reason === 'string' && reject_reason.trim() ? { visual_feedback: reject_reason.trim() } : {}),
+      };
+      await sb.from('admin_approvals').update({ concept_outline: nextOutline }).eq('id', id);
       const payload = { approval_id: item.id, platform: item.platform };
       if (typeof style === 'string' && style) payload.style = style;
       await sb.from('admin_commands').insert({
@@ -80,11 +85,49 @@ export async function POST(request) {
     }
 
     if (action === 'reject') {
+      const target = ['poster', 'content', 'both'].includes(reject_target) ? reject_target : 'content';
+      const reason = typeof reject_reason === 'string' ? reject_reason.trim() : '';
+      const curOutline = item.concept_outline || {};
+
+      // Reject POSTER ONLY -> Keep approved content/caption, log visual feedback, & immediately re-render new visual!
+      if (target === 'poster') {
+        const nextOutline = {
+          ...curOutline,
+          visual_feedback: reason || 'User rejected previous visual style; try a fresh different visual.',
+          rejected_styles: [...(curOutline.rejected_styles || []), curOutline.render_style].filter(Boolean),
+        };
+        await sb
+          .from('admin_approvals')
+          .update({
+            concept_outline: nextOutline,
+            summary: `Revisi Poster: ${reason || 'Ganti desain baru'}`,
+          })
+          .eq('id', id);
+
+        await sb.from('admin_commands').insert({
+          command: 'rerender_style',
+          payload: { approval_id: item.id, platform: item.platform, reason },
+          status: 'pending',
+        });
+        return NextResponse.json({ ok: true, id, status: 'pending', rejectedPosterOnly: true, queuedRerender: true });
+      }
+
+      // Reject CONTENT or BOTH -> Mark rejected & store structured feedback so AI Concept Generator learns!
+      const nextOutline = {
+        ...curOutline,
+        reject_target: target,
+        reject_reason: reason || (target === 'both' ? 'Konten & poster kurang cocok' : 'Isi konten/topik kurang cocok'),
+      };
       await sb
         .from('admin_approvals')
-        .update({ status: 'rejected', decided_at: new Date().toISOString() })
+        .update({
+          status: 'rejected',
+          concept_outline: nextOutline,
+          summary: `Ditolak (${target === 'both' ? 'Konten & Poster' : 'Isi Konten'})${reason ? ': ' + reason : ''}`,
+          decided_at: new Date().toISOString(),
+        })
         .eq('id', id);
-      return NextResponse.json({ ok: true, id, status: 'rejected' });
+      return NextResponse.json({ ok: true, id, status: 'rejected', rejectTarget: target });
     }
 
     // STAGE 1 -> STAGE 2: Approve concept so ONLY approved concepts spend render/TTS tokens!
