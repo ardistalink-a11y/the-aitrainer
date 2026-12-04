@@ -16,49 +16,49 @@ export default function Image() {
           flexDirection: 'column',
           justifyContent: 'space-between',
           padding: '72px 84px',
-          background: '#07070a',
-          color: '#fafafa',
+          background: '#F6F1E7',
+          color: '#0D0D0D',
           fontFamily: 'system-ui, -apple-system, sans-serif',
-          backgroundImage:
-            'radial-gradient(circle at 82% 14%, rgba(99, 102, 241, 0.28), transparent 46%), radial-gradient(circle at 18% 88%, rgba(14, 165, 233, 0.2), transparent 46%)',
         }}
       >
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 18 }}>
             <div
               style={{
-                width: 54,
-                height: 54,
+                width: 56,
+                height: 56,
                 borderRadius: 14,
-                background: 'linear-gradient(135deg, #0ea5e9 0%, #3b82f6 50%, #6366f1 100%)',
+                background: '#0D0D0D',
                 display: 'flex',
-                alignItems: 'center',
+                flexDirection: 'column',
                 justifyContent: 'center',
-                fontSize: 30,
-                fontWeight: 800,
-                color: '#ffffff',
+                gap: 5,
+                padding: '12px',
               }}
             >
-              E
+              <div style={{ width: '100%', height: 6, borderRadius: 3, background: '#FFFDF9' }} />
+              <div style={{ width: '70%', height: 6, borderRadius: 3, background: '#FFFDF9' }} />
+              <div style={{ width: '100%', height: 6, borderRadius: 3, background: '#FFFDF9' }} />
             </div>
             <div style={{ display: 'flex', flexDirection: 'column' }}>
-              <div style={{ fontSize: 34, fontWeight: 800, letterSpacing: '-0.03em' }}>
-                Evalora<span style={{ color: '#6366f1' }}>Hub</span>
+              <div style={{ display: 'flex', fontSize: 38, letterSpacing: '-0.04em', lineHeight: 1 }}>
+                <span style={{ fontWeight: 800, color: '#0D0D0D' }}>evalora</span>
+                <span style={{ fontWeight: 400, color: '#3F4642' }}>hub</span>
               </div>
-              <div style={{ fontSize: 16, color: '#94a3b8', letterSpacing: '0.16em', textTransform: 'uppercase' }}>
-                Learn · Explore · Grow
+              <div style={{ fontSize: 14, color: '#5C6963', letterSpacing: '0.16em', textTransform: 'uppercase', marginTop: 4 }}>
+                REMOTE AI &amp; HUMAN WORK
               </div>
             </div>
           </div>
           <div
             style={{
-              padding: '8px 18px',
+              padding: '9px 20px',
               borderRadius: 999,
-              background: 'rgba(14, 165, 233, 0.14)',
-              border: '1px solid rgba(56, 189, 248, 0.35)',
-              color: '#38bdf8',
+              background: '#E6F3EC',
+              border: '1.5px solid #B7DFC8',
+              color: '#0F6B48',
               fontSize: 16,
-              fontWeight: 600,
+              fontWeight: 700,
               letterSpacing: '0.08em',
             }}
           >
@@ -67,23 +67,23 @@ export default function Image() {
         </div>
 
         <div style={{ display: 'flex', flexDirection: 'column', gap: 18, maxWidth: 940 }}>
-          <div style={{ fontSize: 62, fontWeight: 800, lineHeight: 1.06, letterSpacing: '-0.04em' }}>
+          <div style={{ fontSize: 62, fontWeight: 800, lineHeight: 1.06, letterSpacing: '-0.04em', color: '#0D0D0D' }}>
             AI Evaluator &amp; Data Training Projects Worldwide.
           </div>
-          <div style={{ fontSize: 26, color: '#a1a1aa', lineHeight: 1.4 }}>
-            Refreshed daily across 16+ platforms · Accurate country &amp; worldwide filters · Editorial AI News · Email digests
+          <div style={{ fontSize: 25, color: '#5C6963', lineHeight: 1.4 }}>
+            Refreshed daily across 16+ platforms · Verified remote roles · Curated AI News &amp; Career Insights
           </div>
         </div>
 
-        <div style={{ display: 'flex', gap: 14, fontSize: 19, color: '#e4e4e7' }}>
-          <div style={{ padding: '10px 20px', borderRadius: 999, background: '#111218', border: '1px solid #262733' }}>
+        <div style={{ display: 'flex', gap: 14, fontSize: 18, color: '#0D0D0D', fontWeight: 600 }}>
+          <div style={{ padding: '10px 20px', borderRadius: 999, background: '#FFFDF9', border: '1.5px solid #DED4C3' }}>
             16+ Tracked Platforms
           </div>
-          <div style={{ padding: '10px 20px', borderRadius: 999, background: '#111218', border: '1px solid #262733' }}>
+          <div style={{ padding: '10px 20px', borderRadius: 999, background: '#FFFDF9', border: '1.5px solid #DED4C3' }}>
             AI-Verified Locations
           </div>
-          <div style={{ padding: '10px 20px', borderRadius: 999, background: '#111218', border: '1px solid #262733' }}>
-            Daily &amp; Weekly Digests
+          <div style={{ padding: '10px 20px', borderRadius: 999, background: '#0D0D0D', color: '#FFFDF9' }}>
+            evalorahub.vercel.app
           </div>
         </div>
       </div>

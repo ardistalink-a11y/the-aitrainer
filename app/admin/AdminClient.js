@@ -1,14 +1,18 @@
 'use client';
 
 import { useState, useEffect, useRef, useCallback } from 'react';
+import { EvaloraMark } from '../EvaloraLogo';
 
-// Official EvaloraHub & Elora Brand Palette (Warm Editorial Studio)
+// Official EvaloraHub & Elora Brand Palette:
+// Primary = Black (#0D0D0D) + Warm Cream (#F6F1E7); Forest Green (#0F6B48) = Accent Only!
 const C = {
   paper: '#F6F1E7',
   surface: '#FFFDF9',
   surfaceSoft: '#FBF8F1',
   sand: '#E8DFD1',
-  sandStrong: '#D8CBB8',
+  sandStrong: '#D6C9B6',
+  black: '#0D0D0D',
+  blackSoft: '#222423',
   forest: '#0F6B48',
   forestDark: '#0A5236',
   forestSoft: '#E6F3EC',
@@ -16,7 +20,7 @@ const C = {
   terracotta: '#C4512D',
   terracottaSoft: '#FBECE6',
   terracottaBorder: '#F2C4B4',
-  ink: '#18201D',
+  ink: '#0D0D0D',
   muted: '#5C6963',
   faint: '#8A9690',
   danger: '#B91C1C',
@@ -28,6 +32,7 @@ const C = {
 };
 
 const FONT_SANS = "'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif";
+const FONT_DISPLAY = "'Outfit', 'Plus Jakarta Sans', sans-serif";
 const FONT_SERIF = "'Instrument Serif', Georgia, serif";
 
 const S = {
@@ -71,13 +76,13 @@ const S = {
   }),
   btn: (variant = 'primary') => {
     const map = {
-      primary: { bg: C.forest, color: '#FFFDF9', border: C.forest },
-      accent: { bg: C.terracotta, color: '#FFFDF9', border: C.terracotta },
-      success: { bg: C.forest, color: '#FFFDF9', border: C.forest },
+      primary: { bg: C.black, color: '#FFFDF9', border: C.black },
+      accent: { bg: C.forest, color: '#FFFDF9', border: C.forest },
+      success: { bg: C.black, color: '#FFFDF9', border: C.black },
       soft: { bg: C.forestSoft, color: C.forestDark, border: C.forestBorder },
       danger: { bg: C.dangerSoft, color: C.danger, border: C.dangerBorder },
       ghost: { bg: C.surface, color: C.ink, border: C.sandStrong },
-    }[variant] || { bg: C.forest, color: '#FFFDF9', border: C.forest };
+    }[variant] || { bg: C.black, color: '#FFFDF9', border: C.black };
     return {
       display: 'inline-flex',
       alignItems: 'center',
@@ -93,7 +98,7 @@ const S = {
       border: `1px solid ${map.border}`,
       cursor: 'pointer',
       boxShadow: variant === 'primary' || variant === 'accent' || variant === 'success'
-        ? '0 4px 12px rgba(15, 107, 72, 0.16)'
+        ? '0 4px 12px rgba(13, 13, 13, 0.16)'
         : 'none',
     };
   },
@@ -373,14 +378,16 @@ export default function AdminClient() {
     return (
       <div className="eh-studio" style={{ ...S.page, display: 'grid', placeItems: 'center', padding: 20 }}>
         <form onSubmit={handleLogin} className="eh-fade" style={{ ...S.card, width: '100%', maxWidth: 400, padding: 32 }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 6 }}>
-            <div style={{ width: 34, height: 34, borderRadius: 10, background: C.forest, color: '#FFFDF9', display: 'grid', placeItems: 'center', fontFamily: FONT_SERIF, fontSize: 22 }}>
-              E
+          <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 6 }}>
+            <div style={{ width: 40, height: 40, borderRadius: 12, background: C.black, color: '#FFFDF9', display: 'grid', placeItems: 'center' }}>
+              <EvaloraMark size={24} color="#FFFDF9" />
             </div>
             <div>
-              <div style={{ fontFamily: FONT_SERIF, fontSize: 28, lineHeight: 1, color: C.ink }}>EvaloraHub Studio</div>
-              <div style={{ fontSize: 11, fontWeight: 700, color: C.terracotta, letterSpacing: '0.08em', textTransform: 'uppercase', marginTop: 2 }}>
-                Co-Pilot · Lora Workspace
+              <div style={{ fontFamily: FONT_DISPLAY, fontSize: 28, lineHeight: 1, letterSpacing: '-0.04em', color: C.black }}>
+                <strong style={{ fontWeight: 800 }}>evalora</strong><span style={{ fontWeight: 400, color: '#3F4642' }}>hub</span>
+              </div>
+              <div style={{ fontSize: 11, fontWeight: 800, color: C.forest, letterSpacing: '0.1em', textTransform: 'uppercase', marginTop: 3 }}>
+                Studio · Lora Workspace
               </div>
             </div>
           </div>
@@ -432,14 +439,16 @@ export default function AdminClient() {
       >
         <div style={{ maxWidth: 1120, margin: '0 auto', padding: '13px 18px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-            <div style={{ width: 38, height: 38, borderRadius: 12, background: C.forest, color: '#FFFDF9', display: 'grid', placeItems: 'center', fontFamily: FONT_SERIF, fontSize: 25, boxShadow: '0 4px 12px rgba(15,107,72,0.2)' }}>
-              E
+            <div style={{ width: 38, height: 38, borderRadius: 11, background: C.black, color: '#FFFDF9', display: 'grid', placeItems: 'center', boxShadow: '0 4px 12px rgba(13,13,13,0.16)' }}>
+              <EvaloraMark size={22} color="#FFFDF9" />
             </div>
             <div>
-              <div style={{ display: 'flex', alignItems: 'baseline', gap: 8 }}>
-                <span style={{ fontFamily: FONT_SERIF, fontSize: 25, lineHeight: 1, color: C.ink }}>EvaloraHub</span>
-                <span style={{ fontSize: 11, fontWeight: 800, color: C.terracotta, letterSpacing: '0.09em', textTransform: 'uppercase' }}>
-                  STUDIO · LORA
+              <div style={{ display: 'flex', alignItems: 'baseline', gap: 9 }}>
+                <span style={{ fontFamily: FONT_DISPLAY, fontSize: 24, lineHeight: 1, letterSpacing: '-0.04em', color: C.black }}>
+                  <strong style={{ fontWeight: 800 }}>evalora</strong><span style={{ fontWeight: 400, color: '#3F4642' }}>hub</span>
+                </span>
+                <span style={{ fontSize: 10.5, fontWeight: 800, color: C.forest, letterSpacing: '0.1em', textTransform: 'uppercase' }}>
+                  STUDIO
                 </span>
               </div>
               <div style={{ fontSize: 11.5, color: C.muted, marginTop: 2 }}>{data?.nowWib || 'Editorial Control Center'}</div>
@@ -526,8 +535,8 @@ export default function AdminClient() {
                   fontWeight: 700,
                   whiteSpace: 'nowrap',
                   cursor: 'pointer',
-                  border: active ? `1px solid ${C.forest}` : '1px solid transparent',
-                  background: active ? C.forest : 'transparent',
+                  border: active ? `1px solid ${C.black}` : '1px solid transparent',
+                  background: active ? C.black : 'transparent',
                   color: active ? '#FFFDF9' : C.muted,
                   display: 'inline-flex',
                   alignItems: 'center',
