@@ -23,6 +23,14 @@ jobs:
           distribution: 'temurin'
           java-version: '17'
 
+      - name: Accept Android SDK Licenses
+        run: |
+          SDK_DIR="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
+          echo "ANDROID_HOME=$SDK_DIR" >> $GITHUB_ENV
+          if [ -x "$SDK_DIR/cmdline-tools/latest/bin/sdkmanager" ]; then
+            yes | "$SDK_DIR/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null 2>&1 || true
+          fi
+
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
@@ -30,10 +38,10 @@ jobs:
 
       - name: Compile EvaloraStudio APK
         working-directory: android-apk
-        run: gradle assembleRelease --no-daemon
+        run: gradle assembleDebug --no-daemon --stacktrace
 
       - name: Rename APK cleanly
-        run: cp android-apk/app/build/outputs/apk/release/app-release.apk EvaloraStudio-Admin.apk
+        run: cp android-apk/app/build/outputs/apk/debug/app-debug.apk EvaloraStudio-Admin.apk
 
       - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
