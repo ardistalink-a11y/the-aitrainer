@@ -142,6 +142,7 @@ export default function AdminClient() {
   const [rejectOpenId, setRejectOpenId] = useState('');
   const [rejectNote, setRejectNote] = useState('');
   const [conceptPlatformTab, setConceptPlatformTab] = useState('fb_page');
+  const [batchDays, setBatchDays] = useState(1);
   const [approvalFilter, setApprovalFilter] = useState('ALL');
   const [studioFilter, setStudioFilter] = useState('ALL');
 
@@ -240,19 +241,19 @@ export default function AdminClient() {
     notify('🧹 Riwayat obrolan dibersihkan');
   }
 
-  async function queueCommand(command, label) {
+  async function queueCommand(command, label, payload = {}) {
     setBusyKey(command);
     try {
       const res = await fetch('/api/admin/commands', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ command }),
+        body: JSON.stringify({ command, payload }),
       });
       const j = await res.json();
       if (!res.ok) throw new Error(j.error || 'Gagal');
       notify(
         data?.laptop?.online
-          ? `✅ ${label} sedang diproses di Studio Laptop (~15 detik)`
+          ? `✅ ${label} sedang diproses di Studio Laptop (konsep masuk bertahap per hari!)`
           : `🕒 ${label} masuk antrean — jalan otomatis begitu laptop hidup!`
       );
       await fetchOverview(true);
@@ -594,13 +595,36 @@ export default function AdminClient() {
                     Semua pitch <b>100% Bahasa Indonesia</b> & dipisah per platform. Setujui yang ngalir saja biar hanya konsep terbaik yang lanjut dirender.
                   </div>
                 </div>
-                <button
-                  style={S.btn('primary')}
-                  disabled={busyKey === 'generate_concepts'}
-                  onClick={() => queueCommand('generate_concepts', 'Ajukan Konsep Ringan Baru (Lora)')}
-                >
-                  💡 Ajukan Konsep Baru
-                </button>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                  <div style={{ display: 'inline-flex', background: C.surfaceSoft, border: `1px solid ${C.sandStrong}`, borderRadius: 999, padding: 3, gap: 3 }}>
+                    {[1, 3, 5, 7].map((d) => (
+                      <button
+                        key={d}
+                        type="button"
+                        onClick={() => setBatchDays(d)}
+                        style={{
+                          padding: '6px 11px',
+                          borderRadius: 999,
+                          fontSize: 12,
+                          fontWeight: 700,
+                          border: 'none',
+                          cursor: 'pointer',
+                          background: batchDays === d ? C.black : 'transparent',
+                          color: batchDays === d ? '#FFFDF9' : C.muted,
+                        }}
+                      >
+                        {d} Hari
+                      </button>
+                    ))}
+                  </div>
+                  <button
+                    style={S.btn('primary')}
+                    disabled={busyKey === 'generate_concepts'}
+                    onClick={() => queueCommand('generate_concepts', `Ajukan Stok ${batchDays} Hari (${batchDays * 4} FB + Sosmed + Artikel)`, { scope: 'all', days: batchDays })}
+                  >
+                    💡 Ajukan Stok {batchDays} Hari ({batchDays * 4} FB)
+                  </button>
+                </div>
               </div>
 
               {/* Separate Platform Sub-Tabs */}

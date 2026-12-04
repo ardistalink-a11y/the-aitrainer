@@ -28,10 +28,15 @@ export async function GET(request) {
   }
 
   try {
-    const force = new URL(request.url).searchParams.get('force') === '1';
+    const urlObj = new URL(request.url);
+    const force = urlObj.searchParams.get('force') === '1';
+    const commentsOnly = urlObj.searchParams.get('comments_only') === '1';
     const sb = getSupabaseAdmin();
     // Always post any due Facebook First Comments first (24/7 Cloud automation!)
     const firstCommentRun = await processPendingFirstComments().catch((e) => ({ posted: 0, error: e.message }));
+    if (commentsOnly) {
+      return NextResponse.json({ ok: true, mode: 'comments_only', firstCommentRun });
+    }
     const [fb, highPay, newsRadar, hbRes, pendingRes] = await Promise.all([
       getFacebookTelemetry(),
       getHighPayUnreferredJobs(8),
