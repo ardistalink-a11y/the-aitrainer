@@ -2,22 +2,57 @@
 
 import { useState, useEffect, useRef, useCallback } from 'react';
 
+// Official EvaloraHub & Elora Brand Palette (Warm Editorial Studio)
+const C = {
+  paper: '#F6F1E7',
+  surface: '#FFFDF9',
+  surfaceSoft: '#FBF8F1',
+  sand: '#E8DFD1',
+  sandStrong: '#D8CBB8',
+  forest: '#0F6B48',
+  forestDark: '#0A5236',
+  forestSoft: '#E6F3EC',
+  forestBorder: '#B7DFC8',
+  terracotta: '#C4512D',
+  terracottaSoft: '#FBECE6',
+  terracottaBorder: '#F2C4B4',
+  ink: '#18201D',
+  muted: '#5C6963',
+  faint: '#8A9690',
+  danger: '#B91C1C',
+  dangerSoft: '#FEF2F2',
+  dangerBorder: '#FECACA',
+  amberSoft: '#FEF7E6',
+  amberText: '#9A5B0B',
+  amberBorder: '#F5DCA0',
+};
+
+const FONT_SANS = "'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif";
+const FONT_SERIF = "'Instrument Serif', Georgia, serif";
+
 const S = {
   page: {
     minHeight: '100vh',
-    background: '#07070a',
-    color: '#e2e8f0',
-    fontFamily: 'var(--font-sans), system-ui, -apple-system, sans-serif',
-    paddingBottom: 84,
+    background: `radial-gradient(circle at 12% 0%, #FFFDF8 0%, ${C.paper} 45%, #EFE7D8 100%)`,
+    color: C.ink,
+    fontFamily: FONT_SANS,
+    paddingBottom: 92,
   },
   wrap: {
-    maxWidth: 1080,
+    maxWidth: 1120,
     margin: '0 auto',
-    padding: '16px 16px 32px',
+    padding: '22px 18px 40px',
   },
   card: {
-    background: '#111218',
-    border: '1px solid #1f2230',
+    background: C.surface,
+    border: `1px solid ${C.sand}`,
+    borderRadius: 18,
+    padding: 20,
+    boxShadow: '0 6px 24px rgba(24, 32, 29, 0.04)',
+  },
+  softCard: {
+    background: C.surfaceSoft,
+    border: `1px solid ${C.sand}`,
     borderRadius: 14,
     padding: 16,
   },
@@ -25,54 +60,61 @@ const S = {
     display: 'inline-flex',
     alignItems: 'center',
     gap: 6,
-    padding: '4px 10px',
+    padding: '5px 11px',
     borderRadius: 999,
     fontSize: 12,
-    fontWeight: 600,
+    fontWeight: 700,
     background: bg,
     color,
     border: `1px solid ${border || 'transparent'}`,
+    letterSpacing: '0.01em',
   }),
   btn: (variant = 'primary') => {
     const map = {
-      primary: { bg: '#2563eb', color: '#fff', border: '#3b82f6' },
-      success: { bg: '#059669', color: '#fff', border: '#10b981' },
-      danger: { bg: '#dc2626', color: '#fff', border: '#ef4444' },
-      ghost: { bg: '#181a24', color: '#cbd5e1', border: '#2a2e3f' },
-    }[variant] || { bg: '#2563eb', color: '#fff', border: '#3b82f6' };
+      primary: { bg: C.forest, color: '#FFFDF9', border: C.forest },
+      accent: { bg: C.terracotta, color: '#FFFDF9', border: C.terracotta },
+      success: { bg: C.forest, color: '#FFFDF9', border: C.forest },
+      soft: { bg: C.forestSoft, color: C.forestDark, border: C.forestBorder },
+      danger: { bg: C.dangerSoft, color: C.danger, border: C.dangerBorder },
+      ghost: { bg: C.surface, color: C.ink, border: C.sandStrong },
+    }[variant] || { bg: C.forest, color: '#FFFDF9', border: C.forest };
     return {
       display: 'inline-flex',
       alignItems: 'center',
       justifyContent: 'center',
-      gap: 6,
-      padding: '9px 14px',
-      borderRadius: 10,
+      gap: 7,
+      padding: '10px 16px',
+      borderRadius: 12,
       fontSize: 13,
-      fontWeight: 600,
+      fontWeight: 700,
+      fontFamily: FONT_SANS,
       background: map.bg,
       color: map.color,
       border: `1px solid ${map.border}`,
       cursor: 'pointer',
-      transition: 'opacity 0.15s',
+      boxShadow: variant === 'primary' || variant === 'accent' || variant === 'success'
+        ? '0 4px 12px rgba(15, 107, 72, 0.16)'
+        : 'none',
     };
   },
   input: {
     width: '100%',
-    background: '#0b0c10',
-    color: '#f8fafc',
-    border: '1px solid #262a3a',
-    borderRadius: 10,
+    background: '#FFFFFF',
+    color: C.ink,
+    border: `1px solid ${C.sandStrong}`,
+    borderRadius: 12,
     padding: '11px 14px',
     fontSize: 14,
+    fontFamily: FONT_SANS,
     outline: 'none',
   },
 };
 
 const QUICK_PROMPTS = [
-  'Analisa performa FB minggu ini & topik apa yang paling ramai?',
-  'Kasih 5 job gaji tertinggi yang paling cuan buat aku pasang referral hari ini',
-  'Antrean jadwal FB aman sampai kapan? Apa yang perlu aku lakukan hari ini?',
-  'Buatin 1 ide post berita AI paling menarik hari ini dalam English',
+  'Kasih 3 ide konten ringan ala Lora soal kerjaan AI unik minggu ini',
+  'Analisa performa FB terbaru & topik apa yang paling enak dilanjutin?',
+  'Cek status antrean jadwal FB — aman sampai kapan?',
+  'Buatin 1 draft curhat santai FB Personal soal kerja remote AI',
 ];
 
 export default function AdminClient() {
@@ -80,7 +122,7 @@ export default function AdminClient() {
   const [pin, setPin] = useState('');
   const [pinErr, setPinErr] = useState('');
 
-  const [tab, setTab] = useState('copilot');
+  const [tab, setTab] = useState('approvals');
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(false);
   const [toast, setToast] = useState('');
@@ -90,12 +132,7 @@ export default function AdminClient() {
   const [chatSending, setChatSending] = useState(false);
   const chatEndRef = useRef(null);
 
-  // Referral paste state
-  const [quickRefUrl, setQuickRefUrl] = useState('');
-  const [inlineRefMap, setInlineRefMap] = useState({});
   const [busyKey, setBusyKey] = useState('');
-
-  // Per-content approval caption edits & filters
   const [captionDrafts, setCaptionDrafts] = useState({});
   const [conceptPlatformTab, setConceptPlatformTab] = useState('fb_page');
   const [approvalFilter, setApprovalFilter] = useState('ALL');
@@ -131,7 +168,6 @@ export default function AdminClient() {
       .catch(() => setAuthState({ loading: false, authenticated: false, configured: true }));
   }, [fetchOverview]);
 
-  // Auto-refresh every 30s while authenticated
   useEffect(() => {
     if (!authState.authenticated) return;
     const t = setInterval(() => fetchOverview(true), 30000);
@@ -152,7 +188,7 @@ export default function AdminClient() {
     });
     const j = await res.json();
     if (!res.ok) {
-      setPinErr(j.error || 'Login gagal');
+      setPinErr(j.error || 'PIN tidak cocok');
       return;
     }
     setPin('');
@@ -171,7 +207,6 @@ export default function AdminClient() {
     if (!text || chatSending) return;
     setChatInput('');
     setChatSending(true);
-    // Optimistic append
     setData((prev) =>
       prev ? { ...prev, chatMessages: [...(prev.chatMessages || []), { id: 'tmp-u', role: 'user', content: text }] } : prev
     );
@@ -195,7 +230,7 @@ export default function AdminClient() {
   async function clearChat() {
     await fetch('/api/admin/chat', { method: 'DELETE' });
     await fetchOverview(true);
-    notify('🧹 Riwayat chat dibersihkan');
+    notify('🧹 Riwayat obrolan dibersihkan');
   }
 
   async function queueCommand(command, label) {
@@ -210,8 +245,8 @@ export default function AdminClient() {
       if (!res.ok) throw new Error(j.error || 'Gagal');
       notify(
         data?.laptop?.online
-          ? `✅ ${label} dikirim ke n8n laptop (jalan dalam ~5 detik)`
-          : `🕒 ${label} masuk antrean — otomatis jalan begitu laptop hidup!`
+          ? `✅ ${label} sedang diproses di Studio Laptop (~15 detik)`
+          : `🕒 ${label} masuk antrean — jalan otomatis begitu laptop hidup!`
       );
       await fetchOverview(true);
     } catch (e) {
@@ -227,7 +262,7 @@ export default function AdminClient() {
       const res = await fetch('/api/admin/cron?force=1');
       const j = await res.json();
       if (!res.ok) throw new Error(j.error || 'Gagal');
-      notify(j.emailed ? `📩 Email briefing terkirim: ${j.subject}` : '⚠️ Email belum terkirim (cek EMAIL_WEBHOOK_URL)');
+      notify(j.emailed ? `📩 Briefing email terkirim: ${j.subject}` : '⚠️ Email belum terkirim');
     } catch (e) {
       notify('⚠️ ' + e.message);
     } finally {
@@ -238,9 +273,9 @@ export default function AdminClient() {
   async function copyText(text, label = 'Teks') {
     try {
       await navigator.clipboard.writeText(text || '');
-      notify(`📋 ${label} disalin! Tinggal paste.`);
+      notify(`📋 ${label} tersalin — tinggal paste!`);
     } catch {
-      notify('⚠️ Gagal menyalin otomatis — blok & salin manual.');
+      notify('⚠️ Gagal salin otomatis — blok & salin manual.');
     }
   }
 
@@ -261,10 +296,10 @@ export default function AdminClient() {
       if (!res.ok) throw new Error(j.error || 'Gagal');
       notify(
         action === 'approve_concept'
-          ? (j.movedToStudio ? '✅ Konsep disetujui & langsung masuk tab Studio!' : '✅ Konsep disetujui! Studio laptop sedang merender visual & audio untuk item ini saja.')
+          ? (j.movedToStudio ? '✅ Konsep disetujui & masuk tab Studio Siap Posting!' : '✅ Konsep disetujui! Studio sedang merender visual/audio untuk item ini.')
           : action === 'approve'
-            ? '✅ Konten di-Approve & langsung terjadwal di server Facebook!'
-            : '❌ Konsep/draft ditolak & dihapus (hemat token render!).'
+            ? '✅ Terjadwal langsung ke Facebook Page!'
+            : '🗑️ Konsep/draft dihapus (hemat token render!).'
       );
       await fetchOverview(true);
     } catch (e) {
@@ -283,24 +318,13 @@ export default function AdminClient() {
         body: JSON.stringify({ id, status }),
       });
       const j = await res.json();
-      if (!res.ok) throw new Error(j.error || 'Gagal update status');
-      notify(status === 'posted' ? '✅ Ditandai sudah diposting!' : '↩️ Dikembalikan ke status siap posting.');
+      if (!res.ok) throw new Error(j.error || 'Gagal');
+      notify(status === 'posted' ? '✅ Ditandai sudah diposting!' : '↩️ Dikembalikan ke siap posting.');
       await fetchOverview(true);
     } catch (e) {
       notify('⚠️ ' + e.message);
     } finally {
       setBusyKey('');
-    }
-  }
-
-  function formatSchedWib(iso) {
-    if (!iso) return 'Jadwal otomatis';
-    try {
-      const d = new Date(iso);
-      const wib = new Date(d.getTime() + 7 * 3600 * 1000);
-      return `${wib.toISOString().slice(0, 10)} ${wib.toISOString().slice(11, 16)} WIB`;
-    } catch {
-      return iso;
     }
   }
 
@@ -314,7 +338,7 @@ export default function AdminClient() {
       });
       const j = await res.json();
       if (!res.ok) throw new Error(j.error || 'Gagal publish');
-      notify(`🚀 Terbit langsung dari Cloud! "${j.headline}" (FB: ${j.fbResult?.ok ? 'OK' : 'Web Only'})`);
+      notify(`🚀 Terbit dari Cloud: "${j.headline}"`);
       await fetchOverview(true);
     } catch (e) {
       notify('⚠️ ' + e.message);
@@ -323,63 +347,62 @@ export default function AdminClient() {
     }
   }
 
-  async function attachReferral(projectId, url) {
-    const key = projectId || 'quick';
-    setBusyKey(`ref-${key}`);
+  function formatSchedWib(iso) {
+    if (!iso) return 'Jadwal otomatis';
     try {
-      const res = await fetch('/api/admin/referrals', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ projectId: projectId || null, referralUrl: url }),
-      });
-      const j = await res.json();
-      if (!res.ok) throw new Error(j.error || 'Gagal pasang referral');
-      notify(`✅ ${j.message}`);
-      if (!projectId) setQuickRefUrl('');
-      else setInlineRefMap((m) => ({ ...m, [projectId]: '' }));
-      await fetchOverview(true);
-    } catch (e) {
-      notify('⚠️ ' + e.message);
-    } finally {
-      setBusyKey('');
+      const d = new Date(iso);
+      const wib = new Date(d.getTime() + 7 * 3600 * 1000);
+      return `${wib.toISOString().slice(0, 10)} · ${wib.toISOString().slice(11, 16)} WIB`;
+    } catch {
+      return iso;
     }
   }
 
   if (authState.loading) {
     return (
-      <div style={{ ...S.page, display: 'grid', placeItems: 'center' }}>
-        <div style={{ color: '#94a3b8', fontSize: 14 }}>Memuat EvaloraHub Co-Pilot...</div>
+      <div className="eh-studio" style={{ ...S.page, display: 'grid', placeItems: 'center' }}>
+        <div style={{ textAlign: 'center' }}>
+          <div style={{ fontFamily: FONT_SERIF, fontSize: 32, color: C.forest }}>EvaloraHub Studio</div>
+          <div style={{ color: C.muted, fontSize: 13, marginTop: 4 }}>Menyiapkan ruang kerja Lora...</div>
+        </div>
       </div>
     );
   }
 
   if (!authState.authenticated) {
     return (
-      <div style={{ ...S.page, display: 'grid', placeItems: 'center', padding: 20 }}>
-        <form onSubmit={handleLogin} style={{ ...S.card, width: '100%', maxWidth: 380, padding: 28 }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 8 }}>
-            <span style={{ width: 10, height: 24, borderRadius: 3, background: '#38bdf8', display: 'inline-block' }} />
-            <h1 style={{ margin: 0, fontSize: 20, fontWeight: 800, color: '#fff' }}>EvaloraHub Co-Pilot</h1>
+      <div className="eh-studio" style={{ ...S.page, display: 'grid', placeItems: 'center', padding: 20 }}>
+        <form onSubmit={handleLogin} className="eh-fade" style={{ ...S.card, width: '100%', maxWidth: 400, padding: 32 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 6 }}>
+            <div style={{ width: 34, height: 34, borderRadius: 10, background: C.forest, color: '#FFFDF9', display: 'grid', placeItems: 'center', fontFamily: FONT_SERIF, fontSize: 22 }}>
+              E
+            </div>
+            <div>
+              <div style={{ fontFamily: FONT_SERIF, fontSize: 28, lineHeight: 1, color: C.ink }}>EvaloraHub Studio</div>
+              <div style={{ fontSize: 11, fontWeight: 700, color: C.terracotta, letterSpacing: '0.08em', textTransform: 'uppercase', marginTop: 2 }}>
+                Co-Pilot · Lora Workspace
+              </div>
+            </div>
           </div>
-          <p style={{ margin: '0 0 20px', fontSize: 13, color: '#94a3b8', lineHeight: 1.5 }}>
-            Dashboard pribadi 24/7 untuk kontrol konten, radar referral, analitik FB, dan asisten AI.
+          <p style={{ margin: '14px 0 22px', fontSize: 13.5, color: C.muted, lineHeight: 1.55 }}>
+            Ruang kerja pribadi untuk review konsep 2-tahap, studio multi-platform, dan kontrol konten harian.
           </p>
           {!authState.configured && (
-            <div style={{ background: '#451a03', border: '1px solid #92400e', color: '#fde68a', padding: 12, borderRadius: 10, fontSize: 12, marginBottom: 14 }}>
-              Set variabel <code>ADMIN_PIN</code> di Vercel Environment Variables terlebih dahulu lalu Redeploy.
+            <div style={{ background: C.amberSoft, border: `1px solid ${C.amberBorder}`, color: C.amberText, padding: 12, borderRadius: 12, fontSize: 12, marginBottom: 14 }}>
+              Set variabel <code>ADMIN_PIN</code> di Vercel terlebih dahulu lalu Redeploy.
             </div>
           )}
           <input
             type="password"
-            placeholder="Masukkan PIN Admin..."
+            placeholder="Masukkan PIN Studio..."
             value={pin}
             onChange={(e) => setPin(e.target.value)}
             autoFocus
-            style={{ ...S.input, marginBottom: 12, letterSpacing: 2 }}
+            style={{ ...S.input, marginBottom: 12, letterSpacing: 3, fontSize: 15 }}
           />
-          {pinErr && <div style={{ color: '#f87171', fontSize: 12, marginBottom: 12 }}>{pinErr}</div>}
-          <button type="submit" style={{ ...S.btn('primary'), width: '100%', padding: '11px 16px' }}>
-            Masuk Co-Pilot
+          {pinErr && <div style={{ color: C.danger, fontSize: 12.5, fontWeight: 600, marginBottom: 12 }}>{pinErr}</div>}
+          <button type="submit" style={{ ...S.btn('primary'), width: '100%', padding: '12px 16px' }}>
+            Masuk ke Studio →
           </button>
         </form>
       </div>
@@ -395,24 +418,31 @@ export default function AdminClient() {
   const fbRunway = data?.stats?.fbRunwayDays || 0;
 
   return (
-    <div style={S.page}>
-      {/* Sticky Top Header */}
+    <div className="eh-studio" style={S.page}>
+      {/* Warm Translucent Sticky Header */}
       <header
         style={{
           position: 'sticky',
           top: 0,
           zIndex: 30,
-          background: 'rgba(7, 7, 10, 0.88)',
-          backdropFilter: 'blur(12px)',
-          borderBottom: '1px solid #1a1d29',
+          background: 'rgba(246, 241, 231, 0.88)',
+          backdropFilter: 'blur(14px)',
+          borderBottom: `1px solid ${C.sand}`,
         }}
       >
-        <div style={{ maxWidth: 1080, margin: '0 auto', padding: '12px 16px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-            <span style={{ width: 8, height: 22, borderRadius: 2, background: '#38bdf8' }} />
+        <div style={{ maxWidth: 1120, margin: '0 auto', padding: '13px 18px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+            <div style={{ width: 38, height: 38, borderRadius: 12, background: C.forest, color: '#FFFDF9', display: 'grid', placeItems: 'center', fontFamily: FONT_SERIF, fontSize: 25, boxShadow: '0 4px 12px rgba(15,107,72,0.2)' }}>
+              E
+            </div>
             <div>
-              <div style={{ fontWeight: 800, fontSize: 15, color: '#fff', letterSpacing: 0.3 }}>EVALORAHUB CO-PILOT</div>
-              <div style={{ fontSize: 11, color: '#64748b' }}>{data?.nowWib || '24/7 Cloud Control'}</div>
+              <div style={{ display: 'flex', alignItems: 'baseline', gap: 8 }}>
+                <span style={{ fontFamily: FONT_SERIF, fontSize: 25, lineHeight: 1, color: C.ink }}>EvaloraHub</span>
+                <span style={{ fontSize: 11, fontWeight: 800, color: C.terracotta, letterSpacing: '0.09em', textTransform: 'uppercase' }}>
+                  STUDIO · LORA
+                </span>
+              </div>
+              <div style={{ fontSize: 11.5, color: C.muted, marginTop: 2 }}>{data?.nowWib || 'Editorial Control Center'}</div>
             </div>
           </div>
 
@@ -420,18 +450,18 @@ export default function AdminClient() {
             <span
               style={
                 laptopOnline
-                  ? S.pill('#052e16', '#4ade80', '#166534')
-                  : S.pill('#1e1b2e', '#94a3b8', '#334155')
+                  ? S.pill(C.forestSoft, C.forestDark, C.forestBorder)
+                  : S.pill(C.surface, C.muted, C.sandStrong)
               }
               title={`Terakhir terlihat: ${data?.laptop?.lastSeenWib || '-'}`}
             >
-              <span style={{ width: 7, height: 7, borderRadius: '50%', background: laptopOnline ? '#22c55e' : '#64748b' }} />
-              {laptopOnline ? 'Laptop n8n Online' : 'Laptop Offline · Cloud 24/7'}
+              <span style={{ width: 7, height: 7, borderRadius: '50%', background: laptopOnline ? C.forest : C.faint }} />
+              {laptopOnline ? 'Studio Laptop Online' : 'Cloud Mode 24/7'}
             </span>
-            <button onClick={() => fetchOverview()} style={S.btn('ghost')} disabled={loading}>
+            <button onClick={() => fetchOverview()} style={{ ...S.btn('ghost'), padding: '8px 12px' }} disabled={loading} title="Refresh data">
               {loading ? '...' : '↻'}
             </button>
-            <button onClick={handleLogout} style={S.btn('ghost')}>
+            <button onClick={handleLogout} style={{ ...S.btn('ghost'), padding: '8px 13px' }}>
               Keluar
             </button>
           </div>
@@ -441,22 +471,22 @@ export default function AdminClient() {
       {/* Toast Notification */}
       {toast && (
         <div
+          className="eh-fade"
           style={{
             position: 'fixed',
-            top: 72,
+            top: 78,
             right: 16,
             left: 16,
             maxWidth: 460,
             margin: '0 auto',
             zIndex: 50,
-            background: '#172554',
-            border: '1px solid #3b82f6',
-            color: '#eff6ff',
-            padding: '12px 16px',
-            borderRadius: 12,
-            fontSize: 13,
+            background: C.ink,
+            color: '#FFFDF9',
+            padding: '13px 18px',
+            borderRadius: 14,
+            fontSize: 13.5,
             fontWeight: 600,
-            boxShadow: '0 10px 30px rgba(0,0,0,0.5)',
+            boxShadow: '0 14px 36px rgba(24, 32, 29, 0.28)',
           }}
         >
           {toast}
@@ -464,301 +494,82 @@ export default function AdminClient() {
       )}
 
       <div style={S.wrap}>
-        {/* Proactive Co-Pilot Alert Strip — ALWAYS notifies when queue is empty/low, approvals pending, or breaking news hits */}
-        {data && (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginBottom: 14 }}>
-            {(data.stats?.fbScheduled || 0) === 0 && pendingApprovals.length === 0 && (
-              <div
-                style={{
-                  background: '#0c2744',
-                  border: '1px solid #38bdf8',
-                  borderRadius: 12,
-                  padding: '12px 14px',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  gap: 10,
-                  flexWrap: 'wrap',
-                }}
-              >
-                <div style={{ fontSize: 13, color: '#e0f2fe', lineHeight: 1.45 }}>
-                  <b>🛡️ Mode Draft Aman Aktif:</b> Belum ada post yang otomatis terbit ke Facebook (0 terjadwal). Semua konten baru masuk sebagai <b>draft 1-per-1</b> di tab <b>✅ Approval</b> untuk kamu cek dulu.
-                </div>
-                <button
-                  style={S.btn('primary')}
-                  disabled={busyKey === 'generate_fb_drafts'}
-                  onClick={() => queueCommand('generate_fb_drafts', 'Draft FB 1-per-1 (Maks 4/Hari)')}
-                >
-                  📝 Buat Draft FB Baru
-                </button>
-              </div>
-            )}
-            {(data.stats?.fbScheduled || 0) > 0 && fbRunway < 2 && (
-              <div
-                style={{
-                  background: '#422006',
-                  border: '1px solid #d97706',
-                  borderRadius: 12,
-                  padding: '10px 14px',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  gap: 10,
-                  flexWrap: 'wrap',
-                  fontSize: 13,
-                  color: '#fef3c7',
-                }}
-              >
-                <span>⏳ <b>Antrean FB menipis</b> (sisa ±{fbRunway} hari, sampai {data.fb?.furthestWib}). Siapkan draft baru (maks 4 post/hari)!</span>
-                <button style={S.btn('primary')} onClick={() => queueCommand('generate_fb_drafts', 'Draft FB Baru')}>Siapkan Draft</button>
-              </div>
-            )}
-            {pendingApprovals.length > 0 && (
-              <div
-                style={{
-                  background: '#0c2744',
-                  border: '1px solid #38bdf8',
-                  borderRadius: 12,
-                  padding: '10px 14px',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  gap: 10,
-                  flexWrap: 'wrap',
-                  fontSize: 13,
-                  color: '#e0f2fe',
-                }}
-              >
-                <span>✅ Ada <b>{pendingApprovals.length} konten FB Page</b> menunggu review 1-per-1 sebelum dijadwalkan!</span>
-                <button style={S.btn('success')} onClick={() => setTab('approvals')}>Review 1-per-1 →</button>
-              </div>
-            )}
-            {(data.highPayJobs?.[0]?.maxHourly || 0) >= 90 && (
-              <div
-                style={{
-                  background: '#052e16',
-                  border: '1px solid #16a34a',
-                  borderRadius: 12,
-                  padding: '10px 14px',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  gap: 10,
-                  flexWrap: 'wrap',
-                  fontSize: 13,
-                  color: '#dcfce7',
-                }}
-              >
-                <span>
-                  💰 <b>Peluang Cuan Tinggi:</b> Ada job <b>{data.highPayJobs[0].project_name}</b> ({data.highPayJobs[0].pay}) di {data.highPayJobs[0].platform} belum pakai link referral kamu!
-                </span>
-                <button style={S.btn('ghost')} onClick={() => setTab('radar')}>Buka Radar Cuan →</button>
-              </div>
-            )}
-          </div>
-        )}
-
-        {/* Desktop Tabs */}
-        <div style={{ display: 'flex', gap: 8, marginBottom: 16, overflowX: 'auto', paddingBottom: 4 }}>
+        {/* Navigation Bar (Modern Pill Tabs — Radar Cuan Removed!) */}
+        <div
+          style={{
+            display: 'flex',
+            gap: 8,
+            marginBottom: 20,
+            overflowX: 'auto',
+            padding: '6px',
+            background: C.surface,
+            border: `1px solid ${C.sand}`,
+            borderRadius: 16,
+            boxShadow: '0 4px 14px rgba(24, 32, 29, 0.03)',
+          }}
+        >
           {[
-            { id: 'copilot', label: '🤖 Co-Pilot' },
-            { id: 'approvals', label: `✅ Approval 2-Tahap${totalApprovalBadge ? ` (${totalApprovalBadge})` : ''}` },
-            { id: 'studio', label: `🎬 Studio Multi-Platform${readyStudioPacks.length ? ` (${readyStudioPacks.length})` : ''}` },
-            { id: 'radar', label: `💰 Radar Cuan (${data?.highPayJobs?.length || 0})` },
-            { id: 'fb', label: `📊 FB & Jadwal (${data?.stats?.fbScheduled || 0})` },
-          ].map((t) => (
-            <button
-              key={t.id}
-              onClick={() => setTab(t.id)}
-              style={{
-                padding: '9px 15px',
-                borderRadius: 10,
-                fontSize: 13,
-                fontWeight: 700,
-                whiteSpace: 'nowrap',
-                cursor: 'pointer',
-                border: tab === t.id ? '1px solid #38bdf8' : '1px solid #1f2230',
-                background: tab === t.id ? '#0c2744' : '#111218',
-                color: tab === t.id ? '#38bdf8' : '#94a3b8',
-              }}
-            >
-              {t.label}
-            </button>
-          ))}
+            { id: 'approvals', label: `💡 Approval 2-Tahap`, count: totalApprovalBadge },
+            { id: 'studio', label: `🎬 Studio Siap Posting`, count: readyStudioPacks.length },
+            { id: 'copilot', label: '✨ Co-Pilot & Ringkasan', count: 0 },
+            { id: 'fb', label: `📊 FB & Jadwal`, count: data?.stats?.fbScheduled || 0 },
+          ].map((t) => {
+            const active = tab === t.id;
+            return (
+              <button
+                key={t.id}
+                onClick={() => setTab(t.id)}
+                style={{
+                  padding: '10px 16px',
+                  borderRadius: 12,
+                  fontSize: 13.5,
+                  fontWeight: 700,
+                  whiteSpace: 'nowrap',
+                  cursor: 'pointer',
+                  border: active ? `1px solid ${C.forest}` : '1px solid transparent',
+                  background: active ? C.forest : 'transparent',
+                  color: active ? '#FFFDF9' : C.muted,
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 8,
+                }}
+              >
+                <span>{t.label}</span>
+                {t.count > 0 && (
+                  <span
+                    style={{
+                      padding: '2px 8px',
+                      borderRadius: 999,
+                      fontSize: 11,
+                      fontWeight: 800,
+                      background: active ? 'rgba(255,253,249,0.22)' : C.terracottaSoft,
+                      color: active ? '#FFFDF9' : C.terracotta,
+                    }}
+                  >
+                    {t.count}
+                  </span>
+                )}
+              </button>
+            );
+          })}
         </div>
 
-        {/* ==================== TAB 1: CO-PILOT ==================== */}
-        {tab === 'copilot' && (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-            {/* 4 Key Metrics */}
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 10 }}>
-              <div style={S.card}>
-                <div style={{ fontSize: 11, color: '#94a3b8', marginBottom: 4 }}>JADWAL FB AKTIF</div>
-                <div style={{ fontSize: 26, fontWeight: 800, color: fbRunway < 2 ? '#fbbf24' : '#38bdf8' }}>
-                  {data?.stats?.fbScheduled ?? '-'}
-                </div>
-                <div style={{ fontSize: 11, color: fbRunway < 2 ? '#fcd34d' : '#64748b' }}>
-                  {fbRunway > 0 ? `Aman ±${fbRunway} hari` : 'Antrean kosong!'}
-                </div>
-              </div>
-              <div style={S.card}>
-                <div style={{ fontSize: 11, color: '#94a3b8', marginBottom: 4 }}>REFERRAL AKTIF WEB</div>
-                <div style={{ fontSize: 26, fontWeight: 800, color: '#34d399' }}>{data?.stats?.activeReferrals ?? '-'}</div>
-                <div style={{ fontSize: 11, color: '#64748b' }}>Dari {(data?.stats?.openJobs || 0).toLocaleString()} job</div>
-              </div>
-              <div style={{ ...S.card, cursor: 'pointer' }} onClick={() => setTab('approvals')}>
-                <div style={{ fontSize: 11, color: '#94a3b8', marginBottom: 4 }}>BUTUH APPROVAL</div>
-                <div style={{ fontSize: 26, fontWeight: 800, color: pendingApprovals.length ? '#f43f5e' : '#e2e8f0' }}>
-                  {pendingApprovals.length}
-                </div>
-                <div style={{ fontSize: 11, color: '#64748b' }}>Tap untuk review</div>
-              </div>
-              <div style={{ ...S.card, cursor: 'pointer' }} onClick={() => setTab('approvals')}>
-                <div style={{ fontSize: 11, color: '#94a3b8', marginBottom: 4 }}>BREAKING 24 JAM</div>
-                <div style={{ fontSize: 26, fontWeight: 800, color: '#f59e0b' }}>{data?.stats?.breaking24h ?? 0}</div>
-                <div style={{ fontSize: 11, color: '#64748b' }}>Bisa terbit dari Cloud</div>
-              </div>
-            </div>
-
-            {/* Quick Action Controls */}
-            <div style={{ ...S.card, display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center', justifyContent: 'space-between' }}>
-              <div style={{ fontSize: 12, color: '#94a3b8', fontWeight: 600 }}>⚡ Aksi Cepat (Konsep Dulu — Hemat Token!):</div>
-              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-                <button
-                  style={S.btn('primary')}
-                  disabled={busyKey === 'generate_concepts'}
-                  onClick={() => queueCommand('generate_concepts', 'Buat Konsep Tahap 1 (Belum Render)')}
-                >
-                  💡 Ajukan Konsep Baru (Tahap 1)
-                </button>
-                <button
-                  style={S.btn('ghost')}
-                  disabled={busyKey === 'cloud_briefing'}
-                  onClick={triggerCloudBriefing}
-                >
-                  📩 Kirim Briefing Email (Cloud)
-                </button>
-              </div>
-            </div>
-
-            {/* Conversational AI Co-Pilot */}
-            <div style={{ ...S.card, display: 'flex', flexDirection: 'column', gap: 12 }}>
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                <div>
-                  <div style={{ fontWeight: 700, fontSize: 15, color: '#fff' }}>🤖 Chat AI Co-Pilot (24/7 Live Data)</div>
-                  <div style={{ fontSize: 12, color: '#64748b' }}>
-                    Ngobrol santai soal performa FB, strategi cuan referral, berita AI, atau minta draft konten.
-                  </div>
-                </div>
-                {(data?.chatMessages?.length || 0) > 0 && (
-                  <button onClick={clearChat} style={{ ...S.btn('ghost'), padding: '6px 10px', fontSize: 12 }}>
-                    Reset Chat
-                  </button>
-                )}
-              </div>
-
-              {/* Starter chips */}
-              <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-                {QUICK_PROMPTS.map((qp, i) => (
-                  <button
-                    key={i}
-                    onClick={() => sendChat(qp)}
-                    disabled={chatSending}
-                    style={{
-                      background: '#161925',
-                      border: '1px solid #262c3f',
-                      color: '#93c5fd',
-                      borderRadius: 999,
-                      padding: '6px 12px',
-                      fontSize: 12,
-                      cursor: 'pointer',
-                      textAlign: 'left',
-                    }}
-                  >
-                    {qp}
-                  </button>
-                ))}
-              </div>
-
-              {/* Messages */}
-              <div
-                style={{
-                  minHeight: 240,
-                  maxHeight: 420,
-                  overflowY: 'auto',
-                  display: 'flex',
-                  flexDirection: 'column',
-                  gap: 10,
-                  padding: '8px 4px',
-                }}
-              >
-                {(data?.chatMessages || []).length === 0 && (
-                  <div style={{ color: '#64748b', fontSize: 13, padding: '24px 12px', textAlign: 'center' }}>
-                    Halo! Aku Co-Pilot 24/7 EvaloraHub. Pilih pertanyaan cepat di atas atau langsung ketik apa saja di bawah 👇
-                  </div>
-                )}
-                {(data?.chatMessages || []).map((m) => (
-                  <div
-                    key={m.id}
-                    style={{
-                      alignSelf: m.role === 'user' ? 'flex-end' : 'flex-start',
-                      maxWidth: '88%',
-                      background: m.role === 'user' ? '#1d4ed8' : '#181b26',
-                      border: m.role === 'user' ? '1px solid #3b82f6' : '1px solid #272b3b',
-                      color: '#f1f5f9',
-                      borderRadius: 12,
-                      padding: '10px 14px',
-                      fontSize: 13.5,
-                      lineHeight: 1.55,
-                      whiteSpace: 'pre-wrap',
-                    }}
-                  >
-                    {m.content}
-                  </div>
-                ))}
-                {chatSending && (
-                  <div style={{ alignSelf: 'flex-start', color: '#94a3b8', fontSize: 12, padding: '6px 10px' }}>
-                    Co-Pilot sedang menganalisa data live...
-                  </div>
-                )}
-                <div ref={chatEndRef} />
-              </div>
-
-              {/* Input bar */}
-              <form
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  sendChat();
-                }}
-                style={{ display: 'flex', gap: 8 }}
-              >
-                <input
-                  value={chatInput}
-                  onChange={(e) => setChatInput(e.target.value)}
-                  placeholder="Tanya performa FB, cari job gaji tinggi, atau minta ide konten..."
-                  style={S.input}
-                  disabled={chatSending}
-                />
-                <button type="submit" style={{ ...S.btn('primary'), whiteSpace: 'nowrap' }} disabled={chatSending}>
-                  Kirim
-                </button>
-              </form>
-            </div>
-          </div>
-        )}
-
-        {/* ==================== TAB 2: APPROVAL 2-TAHAP (KONSEP DULU -> BARU RENDER FINAL) ==================== */}
+        {/* ==================== TAB 1: APPROVAL 2-TAHAP ==================== */}
         {tab === 'approvals' && (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-            {/* TAHAP 1: KONSEP & STRATEGI (DIPISAH PER PLATFORM · 100% BAHASA INDONESIA · ZERO RENDER COST!) */}
+          <div className="eh-fade" style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
+            {/* TAHAP 1: PENGAJUAN KONSEP (DIPISAH PER PLATFORM, 100% BAHASA INDONESIA) */}
             <div style={S.card}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10, marginBottom: 12 }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: 12, marginBottom: 16 }}>
                 <div>
-                  <h2 style={{ margin: 0, fontSize: 16, color: '#fff' }}>
-                    💡 Tahap 1: Pengajuan Konsep & Alasan ({conceptApprovals.length})
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                    <span style={S.pill(C.terracottaSoft, C.terracotta, C.terracottaBorder)}>TAHAP 1</span>
+                    <span style={{ fontSize: 12, fontWeight: 700, color: C.muted }}>Hemat Token · Belum Dirender</span>
+                  </div>
+                  <h2 style={{ fontFamily: FONT_SERIF, fontSize: 30, fontWeight: 400, margin: '6px 0 4px', color: C.ink }}>
+                    Pengajuan Konsep & Alasan ({conceptApprovals.length})
                   </h2>
-                  <div style={{ fontSize: 12, color: '#94a3b8', marginTop: 3 }}>
-                    <b>100% Bahasa Indonesia & belum dirender!</b> Dipisah per platform biar gampang dicek. Hanya konsep yang kamu setujui yang lanjut dirender (hemat token Canva/TTS).
+                  <div style={{ fontSize: 13, color: C.muted, lineHeight: 1.5 }}>
+                    Semua pitch <b>100% Bahasa Indonesia</b> & dipisah per platform. Setujui yang ngalir saja biar hanya konsep terbaik yang lanjut dirender.
                   </div>
                 </div>
                 <button
@@ -770,8 +581,8 @@ export default function AdminClient() {
                 </button>
               </div>
 
-              {/* Separate Sub-Tabs per Platform for Stage 1! */}
-              <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 14, paddingBottom: 10, borderBottom: '1px solid #1f2230' }}>
+              {/* Separate Platform Sub-Tabs */}
+              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 18, paddingBottom: 14, borderBottom: `1px solid ${C.sand}` }}>
                 {[
                   { id: 'fb_page', label: '📘 FB Page' },
                   { id: 'tiktok', label: '🎵 TikTok 10k' },
@@ -786,28 +597,28 @@ export default function AdminClient() {
                       key={pt.id}
                       onClick={() => setConceptPlatformTab(pt.id)}
                       style={{
-                        padding: '7px 13px',
-                        borderRadius: 10,
+                        padding: '8px 14px',
+                        borderRadius: 999,
                         fontSize: 12.5,
                         fontWeight: 700,
                         cursor: 'pointer',
-                        border: active ? '1px solid #38bdf8' : '1px solid #262b3d',
-                        background: active ? '#0c2744' : '#0b0c12',
-                        color: active ? '#38bdf8' : '#94a3b8',
+                        border: active ? `1px solid ${C.forest}` : `1px solid ${C.sandStrong}`,
+                        background: active ? C.forestSoft : C.surfaceSoft,
+                        color: active ? C.forestDark : C.muted,
                       }}
                     >
-                      {pt.label} ({cnt})
+                      {pt.label} · {cnt}
                     </button>
                   );
                 })}
               </div>
 
               {conceptApprovals.filter((x) => (x.platform || 'fb_page') === conceptPlatformTab).length === 0 ? (
-                <div style={{ color: '#64748b', fontSize: 13, padding: '12px 0' }}>
-                  Belum ada konsep Tahap 1 untuk tab platform ini. Pilih tab platform lain di atas atau klik <b>💡 Ajukan Konsep Baru</b>.
+                <div style={{ ...S.softCard, textAlign: 'center', padding: '28px 16px', color: C.muted, fontSize: 13.5 }}>
+                  Belum ada konsep untuk platform ini. Pilih tab platform lain di atas atau klik <b>💡 Ajukan Konsep Baru</b>.
                 </div>
               ) : (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
                   {conceptApprovals
                     .filter((x) => (x.platform || 'fb_page') === conceptPlatformTab)
                     .map((c) => {
@@ -816,69 +627,67 @@ export default function AdminClient() {
                       const slides = Array.isArray(outline.slides) ? outline.slides : [];
                       const isRendering = c.status === 'concept_approved' || c.status === 'rendering';
                       const captionValue = captionDrafts[c.id] !== undefined ? captionDrafts[c.id] : (c.caption || '');
-                      const langTarget = (c.language || 'en') === 'id' ? 'Output: Bahasa Indonesia' : 'Output Akhir: English Santai';
+                      const langTarget = (c.language || 'en') === 'id' ? 'Output: Indonesia Santai' : 'Output: English Santai';
 
                       return (
                         <div
                           key={c.id}
+                          className="eh-card"
                           style={{
-                            background: '#0b0c12',
-                            border: isRendering ? '1px solid #f59e0b' : '1px solid #2b3248',
-                            borderRadius: 14,
-                            padding: 15,
+                            ...S.softCard,
+                            padding: 18,
+                            border: isRendering ? `1.5px solid ${C.terracotta}` : `1px solid ${C.sand}`,
                             display: 'flex',
                             flexDirection: 'column',
-                            gap: 11,
+                            gap: 13,
                           }}
                         >
-                          {/* Top Badges */}
-                          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
-                            <span style={S.pill('#1e1b4b', '#c4b5fd', '#6d28d9')}>TAHAP 1 · KONSEP</span>
+                          <div style={{ display: 'flex', gap: 7, flexWrap: 'wrap', alignItems: 'center' }}>
                             {outline.category_label_id && (
-                              <span style={S.pill('#0c2744', '#38bdf8', '#0284c7')}>{outline.category_label_id}</span>
+                              <span style={S.pill(C.terracottaSoft, C.terracotta, C.terracottaBorder)}>{outline.category_label_id}</span>
                             )}
-                            <span style={S.pill('#181a24', '#e2e8f0', '#334155')}>{(c.media_format || 'FB_CARD').replace('_', ' ')}</span>
-                            <span style={S.pill('#172554', '#93c5fd', '#1d4ed8')}>{langTarget}</span>
+                            <span style={S.pill('#FFFFFF', C.ink, C.sandStrong)}>{(c.media_format || 'FB_CARD').replace('_', ' ')}</span>
+                            <span style={S.pill('#FFFFFF', C.muted, C.sand)}>{langTarget}</span>
                             {c.use_locked_persona ? (
-                              <span style={S.pill('#052e16', '#4ade80', '#16a34a')}>👩 Karakter: Lora (Locked)</span>
+                              <span style={S.pill(C.forestSoft, C.forestDark, C.forestBorder)}>👩 Karakter: Lora (Locked)</span>
                             ) : (
-                              <span style={S.pill('#451a03', '#fbbf24', '#d97706')}>📸 Subjek Asli / Teks Organik</span>
+                              <span style={S.pill(C.amberSoft, C.amberText, C.amberBorder)}>📸 Subjek Asli / Teks Organik</span>
                             )}
-                            {isRendering && <span style={S.pill('#422006', '#fde68a', '#f59e0b')}>⏳ Sedang Dirender...</span>}
+                            {isRendering && <span style={S.pill(C.amberSoft, C.amberText, C.amberBorder)}>⏳ Sedang Dirender...</span>}
                           </div>
 
-                          <div style={{ fontWeight: 800, fontSize: 16.5, color: '#fff', lineHeight: 1.35 }}>
+                          <div style={{ fontFamily: FONT_SERIF, fontSize: 27, lineHeight: 1.2, color: C.ink }}>
                             {c.title}
                           </div>
 
-                          {/* WHY / STRATEGY RATIONALE BOX (100% Indonesian) */}
+                          {/* Rationale */}
                           {c.concept_rationale && (
-                            <div style={{ background: '#111827', border: '1px solid #1e3a5f', borderLeft: '4px solid #38bdf8', borderRadius: 10, padding: '10px 12px', fontSize: 13, color: '#e0f2fe', lineHeight: 1.55 }}>
-                              <div style={{ fontSize: 11, fontWeight: 800, color: '#38bdf8', marginBottom: 4, letterSpacing: 0.4 }}>
-                                🧠 KENAPA DIBUAT SEPERTI INI (ALASAN & STRATEGI):
+                            <div style={{ background: C.forestSoft, border: `1px solid ${C.forestBorder}`, borderLeft: `4px solid ${C.forest}`, borderRadius: 12, padding: '12px 14px', fontSize: 13.5, color: C.ink, lineHeight: 1.55 }}>
+                              <div style={{ fontSize: 11, fontWeight: 800, color: C.forestDark, marginBottom: 4, letterSpacing: '0.05em' }}>
+                                🧠 KENAPA DIBUAT SEPERTI INI
                               </div>
                               {c.concept_rationale}
                             </div>
                           )}
 
-                          {/* Indonesian Content Summary (so even EN platforms read cleanly in ID!) */}
+                          {/* Indonesian Summary */}
                           {outline.ringkasan_isi_id && (
-                            <div style={{ background: '#0f172a', border: '1px solid #1e293b', borderRadius: 10, padding: '10px 12px', fontSize: 13, color: '#e2e8f0', lineHeight: 1.55 }}>
-                              <div style={{ fontSize: 11, fontWeight: 800, color: '#34d399', marginBottom: 4 }}>
-                                💬 RINGKASAN OBROLAN KONTEN (BAHASA INDONESIA):
+                            <div style={{ background: '#FFFFFF', border: `1px solid ${C.sand}`, borderRadius: 12, padding: '12px 14px', fontSize: 13.5, color: C.ink, lineHeight: 1.55 }}>
+                              <div style={{ fontSize: 11, fontWeight: 800, color: C.terracotta, marginBottom: 4, letterSpacing: '0.05em' }}>
+                                💬 RINGKASAN OBROLAN (BAHASA INDONESIA)
                               </div>
                               {outline.ringkasan_isi_id}
                             </div>
                           )}
 
-                          {/* STORY ARC & VISUAL DIRECTION */}
-                          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: 10 }}>
+                          {/* Story Arc & Visual Plan */}
+                          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(250px, 1fr))', gap: 12 }}>
                             {storyArc.length > 0 && (
-                              <div style={{ background: '#11131d', border: '1px solid #1f2433', borderRadius: 10, padding: 11 }}>
-                                <div style={{ fontSize: 11, fontWeight: 800, color: '#34d399', marginBottom: 6 }}>
-                                  📖 ALUR OBROLAN (MENGALIR):
+                              <div style={{ background: '#FFFFFF', border: `1px solid ${C.sand}`, borderRadius: 12, padding: 13 }}>
+                                <div style={{ fontSize: 11, fontWeight: 800, color: C.forest, marginBottom: 7, letterSpacing: '0.05em' }}>
+                                  📖 ALUR OBROLAN
                                 </div>
-                                <div style={{ display: 'flex', flexDirection: 'column', gap: 5, fontSize: 12.5, color: '#cbd5e1', lineHeight: 1.48 }}>
+                                <div style={{ display: 'flex', flexDirection: 'column', gap: 6, fontSize: 13, color: C.muted, lineHeight: 1.5 }}>
                                   {storyArc.map((step, idx) => (
                                     <div key={idx}>• {step}</div>
                                   ))}
@@ -887,70 +696,70 @@ export default function AdminClient() {
                             )}
 
                             {outline.visual_direction && (
-                              <div style={{ background: '#11131d', border: '1px solid #1f2433', borderRadius: 10, padding: 11 }}>
-                                <div style={{ fontSize: 11, fontWeight: 800, color: '#fbbf24', marginBottom: 6 }}>
-                                  🎨 RENCANA VISUAL / CANVA ({c.use_locked_persona ? 'LORA' : 'SUBJEK ASLI'}):
+                              <div style={{ background: '#FFFFFF', border: `1px solid ${C.sand}`, borderRadius: 12, padding: 13 }}>
+                                <div style={{ fontSize: 11, fontWeight: 800, color: C.terracotta, marginBottom: 7, letterSpacing: '0.05em' }}>
+                                  🎨 ARAHAN VISUAL / CANVA ({c.use_locked_persona ? 'LORA' : 'ASLI'})
                                 </div>
-                                <div style={{ fontSize: 12.5, color: '#cbd5e1', lineHeight: 1.48 }}>
+                                <div style={{ fontSize: 13, color: C.muted, lineHeight: 1.5 }}>
                                   {outline.visual_direction}
                                 </div>
                                 {outline.voiceover_script && (
-                                  <div style={{ marginTop: 8, paddingTop: 8, borderTop: '1px solid #1f2433', fontSize: 12, color: '#a5b4fc' }}>
-                                    <b>🎙️ Draft Voiceover Lora:</b> &ldquo;{outline.voiceover_script}&rdquo;
+                                  <div style={{ marginTop: 10, paddingTop: 10, borderTop: `1px solid ${C.sand}`, fontSize: 12.5, color: C.ink }}>
+                                    <b>🎙️ Skrip Voiceover Lora:</b> &ldquo;{outline.voiceover_script}&rdquo;
                                   </div>
                                 )}
                               </div>
                             )}
                           </div>
 
-                          {/* Carousel slides outline preview if applicable */}
+                          {/* Carousel Slides Plan */}
                           {slides.length > 0 && (
-                            <div style={{ background: '#11131d', border: '1px solid #1f2433', borderRadius: 10, padding: 11 }}>
-                              <div style={{ fontSize: 11, fontWeight: 800, color: '#d8b4fe', marginBottom: 6 }}>
-                                🖼️ RENCANA {slides.length} SLIDE CAROUSEL:
+                            <div style={{ background: '#FFFFFF', border: `1px solid ${C.sand}`, borderRadius: 12, padding: 13 }}>
+                              <div style={{ fontSize: 11, fontWeight: 800, color: C.forest, marginBottom: 8, letterSpacing: '0.05em' }}>
+                                🖼️ RENCANA {slides.length} SLIDE CAROUSEL
                               </div>
-                              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: 8 }}>
+                              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(185px, 1fr))', gap: 9 }}>
                                 {slides.map((sl, idx) => (
-                                  <div key={idx} style={{ background: '#0b0c12', border: '1px solid #23283b', borderRadius: 8, padding: 8, fontSize: 12 }}>
-                                    <div style={{ fontWeight: 800, color: '#38bdf8', marginBottom: 3 }}>Slide {sl.slide || idx + 1}: {sl.title}</div>
-                                    <div style={{ color: '#cbd5e1', lineHeight: 1.4 }}>{sl.body}</div>
+                                  <div key={idx} style={{ background: C.surfaceSoft, border: `1px solid ${C.sand}`, borderRadius: 10, padding: 10, fontSize: 12.5 }}>
+                                    <div style={{ fontWeight: 800, color: C.forestDark, marginBottom: 4 }}>Slide {sl.slide || idx + 1}: {sl.title}</div>
+                                    <div style={{ color: C.muted, lineHeight: 1.45 }}>{sl.body}</div>
                                   </div>
                                 ))}
                               </div>
                             </div>
                           )}
 
-                          {/* Editable Final Caption Draft */}
+                          {/* Editable Caption */}
                           <div>
-                            <div style={{ fontSize: 11, fontWeight: 700, color: '#94a3b8', marginBottom: 4 }}>
-                              DRAFT CAPTION / TEKS AKHIR ({(c.language || 'en') === 'id' ? 'Bahasa Indonesia Santai' : 'Conversational English'} — bisa langsung diedit):
+                            <div style={{ fontSize: 11.5, fontWeight: 700, color: C.muted, marginBottom: 5 }}>
+                              DRAFT TEKS AKHIR ({(c.language || 'en') === 'id' ? 'Bahasa Indonesia Santai' : 'Conversational English'} — bisa langsung diedit):
                             </div>
                             <textarea
                               rows={4}
                               value={captionValue}
                               onChange={(e) => setCaptionDrafts((m) => ({ ...m, [c.id]: e.target.value }))}
-                              style={{ ...S.input, fontFamily: 'inherit', fontSize: 13, lineHeight: 1.5, resize: 'vertical' }}
+                              style={{ ...S.input, fontSize: 13.5, lineHeight: 1.55, resize: 'vertical' }}
                             />
                           </div>
 
-                          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                          <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', paddingTop: 2 }}>
                             <button
-                              style={{ ...S.btn('success'), flex: 1 }}
+                              style={{ ...S.btn('primary'), flex: 1 }}
                               disabled={isRendering || busyKey === `${c.id}-approve_concept`}
                               onClick={() => decideApproval(c.id, 'approve_concept')}
                             >
                               {isRendering
-                                ? '⏳ Sedang Dirender di Laptop...'
+                                ? '⏳ Sedang Dirender...'
                                 : c.media_format === 'TEXT_ONLY'
-                                  ? '✅ Setujui Konsep → Kirim ke Studio'
-                                  : '✅ Setujui Konsep → Eksekusi Render Visual/Audio'}
+                                  ? '✅ Setujui Konsep → Masuk Studio'
+                                  : '✅ Setujui Konsep → Eksekusi Render'}
                             </button>
                             <button
                               style={S.btn('danger')}
                               disabled={busyKey === `${c.id}-reject`}
                               onClick={() => decideApproval(c.id, 'reject')}
                             >
-                              ❌ Tolak (Hemat Token)
+                              🗑️ Tolak Konsep
                             </button>
                           </div>
                         </div>
@@ -960,36 +769,162 @@ export default function AdminClient() {
               )}
             </div>
 
-            {/* TAHAP 2: VISUAL FINAL SIAP APPROVE & JADWALKAN */}
+            {/* TAHAP 2: VISUAL FINAL SIAP APPROVE (DISATUKAN DALAM 1 DAFTAR BERSIH) */}
             <div style={S.card}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10, marginBottom: 12 }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: 10, marginBottom: 14 }}>
                 <div>
-                  <h2 style={{ margin: 0, fontSize: 16, color: '#fff' }}>
-                    🎨 Tahap 2: Visual Final Siap Jadwal ({pendingApprovals.length})
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                    <span style={S.pill(C.forestSoft, C.forestDark, C.forestBorder)}>TAHAP 2</span>
+                    <span style={{ fontSize: 12, fontWeight: 700, color: C.muted }}>Final 1-per-1 · Maks 4 Post FB/Hari</span>
+                  </div>
+                  <h2 style={{ fontFamily: FONT_SERIF, fontSize: 30, fontWeight: 400, margin: '6px 0 4px', color: C.ink }}>
+                    Visual Final Siap Jadwal ({pendingApprovals.length})
                   </h2>
-                  <div style={{ fontSize: 12, color: '#94a3b8', marginTop: 3 }}>
-                    Maks 4 post/hari · English · Link ke <code>evalorahub.vercel.app</code> · Tidak ada yang terpost sebelum kamu klik Approve di bawah.
+                  <div style={{ fontSize: 13, color: C.muted }}>
+                    Semua konten yang sudah lolos Tahap 1 & selesai dirender muncul di sini untuk persetujuan akhir sebelum dijadwalkan ke Facebook.
+                  </div>
+                </div>
+                {pendingApprovals.length > 0 && (
+                  <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                    {[
+                      { id: 'ALL', label: 'Semua' },
+                      { id: 'JOB_HIGHLIGHT', label: '💼 Job Unik' },
+                      { id: 'TIPS_COMPARE', label: '✨ Tips Jujur' },
+                      { id: 'AI_NEWS', label: '📰 AI Ringan' },
+                    ].map((f) => (
+                      <button
+                        key={f.id}
+                        onClick={() => setApprovalFilter(f.id)}
+                        style={{
+                          padding: '6px 12px',
+                          borderRadius: 999,
+                          fontSize: 12,
+                          fontWeight: 700,
+                          cursor: 'pointer',
+                          border: approvalFilter === f.id ? `1px solid ${C.forest}` : `1px solid ${C.sandStrong}`,
+                          background: approvalFilter === f.id ? C.forestSoft : C.surfaceSoft,
+                          color: approvalFilter === f.id ? C.forestDark : C.muted,
+                        }}
+                      >
+                        {f.label}
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              {pendingApprovals.length === 0 ? (
+                <div style={{ ...S.softCard, textAlign: 'center', padding: '26px 16px', color: C.muted, fontSize: 13.5 }}>
+                  Belum ada visual final menunggu jadwal. Setujui konsep di <b>Tahap 1</b> di atas terlebih dahulu ya!
+                </div>
+              ) : (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+                  {pendingApprovals
+                    .filter((ap) => approvalFilter === 'ALL' || (ap.pillar_type || ap.kind || '').toUpperCase() === approvalFilter)
+                    .map((ap) => {
+                      const imgUrl = ap.image_url || ap.posts?.[0]?.image_url || '';
+                      const captionValue = captionDrafts[ap.id] !== undefined ? captionDrafts[ap.id] : (ap.caption || '');
+                      return (
+                        <div
+                          key={ap.id}
+                          className="eh-card"
+                          style={{
+                            ...S.softCard,
+                            padding: 16,
+                            display: 'grid',
+                            gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))',
+                            gap: 18,
+                            alignItems: 'start',
+                          }}
+                        >
+                          <div>
+                            {imgUrl ? (
+                              <a href={imgUrl} target="_blank" rel="noreferrer">
+                                <img
+                                  src={imgUrl}
+                                  alt={ap.title}
+                                  style={{ width: '100%', maxWidth: 360, aspectRatio: '4/5', objectFit: 'cover', borderRadius: 14, border: `1px solid ${C.sand}`, display: 'block' }}
+                                />
+                              </a>
+                            ) : (
+                              <div style={{ padding: 28, background: '#FFFFFF', borderRadius: 12, color: C.muted, fontSize: 13 }}>Tanpa gambar</div>
+                            )}
+                          </div>
+                          <div style={{ display: 'flex', flexDirection: 'column', gap: 11 }}>
+                            <div style={{ display: 'flex', gap: 7, flexWrap: 'wrap' }}>
+                              <span style={S.pill(C.forestSoft, C.forestDark, C.forestBorder)}>🗓️ {formatSchedWib(ap.scheduled_for)}</span>
+                              <span style={S.pill('#FFFFFF', C.muted, C.sandStrong)}>FB PAGE · EN</span>
+                            </div>
+                            <div style={{ fontFamily: FONT_SERIF, fontSize: 26, color: C.ink, lineHeight: 1.2 }}>{ap.title}</div>
+                            <textarea
+                              rows={7}
+                              value={captionValue}
+                              onChange={(e) => setCaptionDrafts((m) => ({ ...m, [ap.id]: e.target.value }))}
+                              style={{ ...S.input, fontSize: 13.5, lineHeight: 1.55, resize: 'vertical' }}
+                            />
+                            <div style={{ fontSize: 12, color: C.muted, background: '#FFFFFF', border: `1px solid ${C.sand}`, borderRadius: 10, padding: '8px 11px' }}>
+                              🔗 Link diarahkan ke <b>{ap.target_url || 'https://evalorahub.vercel.app'}</b> (siap dipindah ke First Comment setelah izin Meta beres).
+                            </div>
+                            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                              <button
+                                style={{ ...S.btn('primary'), flex: 1 }}
+                                disabled={busyKey === `${ap.id}-approve`}
+                                onClick={() => decideApproval(ap.id, 'approve')}
+                              >
+                                {busyKey === `${ap.id}-approve` ? 'Menjadwalkan...' : '✅ Approve & Jadwalkan (1 Post)'}
+                              </button>
+                              <button style={S.btn('ghost')} onClick={() => copyText(captionValue, 'Caption')}>📋 Copy</button>
+                              <button
+                                style={S.btn('danger')}
+                                disabled={busyKey === `${ap.id}-reject`}
+                                onClick={() => decideApproval(ap.id, 'reject')}
+                              >
+                                🗑️ Tolak
+                              </button>
+                            </div>
+                          </div>
+                        </div>
+                      );
+                    })}
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+
+        {/* ==================== TAB 2: STUDIO SIAP POSTING ==================== */}
+        {tab === 'studio' && (
+          <div className="eh-fade" style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
+            <div style={S.card}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12, marginBottom: 14 }}>
+                <div>
+                  <h2 style={{ fontFamily: FONT_SERIF, fontSize: 30, fontWeight: 400, margin: 0, color: C.ink }}>
+                    Studio Siap Posting ({readyStudioPacks.length})
+                  </h2>
+                  <div style={{ fontSize: 13, color: C.muted, marginTop: 4 }}>
+                    Paket siap download & paste manual untuk <b>TikTok 10k</b>, <b>FB Personal Monet</b>, <b>Reddit</b>, dan <b>Threads</b>.
                   </div>
                 </div>
                 <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
                   {[
-                    { id: 'ALL', label: 'Semua' },
-                    { id: 'AI_NEWS', label: '📰 AI News' },
-                    { id: 'JOB_HIGHLIGHT', label: '💼 Job Highlight' },
-                    { id: 'TIPS_COMPARE', label: '🎓 Edukasi' },
+                    { id: 'ALL', label: `Semua (${studioPacks.length})` },
+                    { id: 'tiktok', label: '🎵 TikTok' },
+                    { id: 'fb_personal', label: '👤 FB Pro' },
+                    { id: 'reddit', label: '🟠 Reddit' },
+                    { id: 'threads', label: '🧵 Threads' },
                   ].map((f) => (
                     <button
                       key={f.id}
-                      onClick={() => setApprovalFilter(f.id)}
+                      onClick={() => setStudioFilter(f.id)}
                       style={{
-                        padding: '5px 11px',
+                        padding: '7px 13px',
                         borderRadius: 999,
-                        fontSize: 12,
+                        fontSize: 12.5,
                         fontWeight: 700,
                         cursor: 'pointer',
-                        border: approvalFilter === f.id ? '1px solid #38bdf8' : '1px solid #262b3d',
-                        background: approvalFilter === f.id ? '#0c2744' : '#0b0c12',
-                        color: approvalFilter === f.id ? '#38bdf8' : '#94a3b8',
+                        border: studioFilter === f.id ? `1px solid ${C.forest}` : `1px solid ${C.sandStrong}`,
+                        background: studioFilter === f.id ? C.forestSoft : C.surfaceSoft,
+                        color: studioFilter === f.id ? C.forestDark : C.muted,
                       }}
                     >
                       {f.label}
@@ -998,235 +933,9 @@ export default function AdminClient() {
                 </div>
               </div>
 
-              {pendingApprovals.length === 0 ? (
-                <div style={{ color: '#64748b', fontSize: 13, padding: '16px 0' }}>
-                  Belum ada draft FB Page menunggu approval. Klik <b>📝 Buat Draft FB (Maks 4/Hari)</b> di tab Co-Pilot untuk membuat draft baru (tidak otomatis terbit).
-                </div>
-              ) : (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-                  {pendingApprovals
-                    .filter((ap) => approvalFilter === 'ALL' || (ap.pillar_type || ap.kind || '').toUpperCase() === approvalFilter)
-                    .map((ap) => {
-                      const pillar = (ap.pillar_type || ap.kind || 'AI_NEWS').toUpperCase();
-                      const pillarStyle =
-                        pillar === 'JOB_HIGHLIGHT'
-                          ? S.pill('#052e16', '#34d399', '#059669')
-                          : pillar === 'TIPS_COMPARE'
-                            ? S.pill('#451a03', '#fbbf24', '#d97706')
-                            : S.pill('#0c2744', '#38bdf8', '#0284c7');
-                      const imgUrl = ap.image_url || ap.posts?.[0]?.image_url || '';
-                      const captionValue = captionDrafts[ap.id] !== undefined ? captionDrafts[ap.id] : (ap.caption || ap.posts?.[0]?.caption || '');
-
-                      return (
-                        <div
-                          key={ap.id}
-                          style={{
-                            background: '#0b0c12',
-                            border: '1px solid #262b3d',
-                            borderRadius: 14,
-                            padding: 14,
-                            display: 'grid',
-                            gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))',
-                            gap: 16,
-                            alignItems: 'start',
-                          }}
-                        >
-                          {/* Left: Full 4:5 Card Preview */}
-                          <div>
-                            {imgUrl ? (
-                              <a href={imgUrl} target="_blank" rel="noreferrer" title="Buka gambar resolusi penuh">
-                                <img
-                                  src={imgUrl}
-                                  alt={ap.title}
-                                  style={{
-                                    width: '100%',
-                                    maxWidth: 360,
-                                    aspectRatio: '4/5',
-                                    objectFit: 'cover',
-                                    borderRadius: 12,
-                                    border: '1px solid #1f2433',
-                                    display: 'block',
-                                  }}
-                                />
-                              </a>
-                            ) : (
-                              <div style={{ padding: 24, background: '#12141d', borderRadius: 12, color: '#64748b', fontSize: 12 }}>
-                                Tidak ada preview gambar
-                              </div>
-                            )}
-                          </div>
-
-                          {/* Right: Metadata, Editable Caption, & Individual Approve/Reject */}
-                          <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-                            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
-                              <span style={pillarStyle}>{pillar.replace('_', ' ')}</span>
-                              <span style={S.pill('#172554', '#93c5fd', '#1d4ed8')}>EN · FB PAGE</span>
-                              <span style={S.pill('#181a24', '#cbd5e1', '#2e3347')}>🗓️ {formatSchedWib(ap.scheduled_for)}</span>
-                            </div>
-
-                            <div style={{ fontWeight: 800, fontSize: 16, color: '#fff', lineHeight: 1.35 }}>
-                              {ap.title}
-                            </div>
-
-                            <div>
-                              <div style={{ fontSize: 11, fontWeight: 700, color: '#94a3b8', marginBottom: 5 }}>
-                                CAPTION FACEBOOK (Bisa langsung diedit sebelum Approve):
-                              </div>
-                              <textarea
-                                rows={7}
-                                value={captionValue}
-                                onChange={(e) => setCaptionDrafts((m) => ({ ...m, [ap.id]: e.target.value }))}
-                                style={{
-                                  ...S.input,
-                                  fontFamily: 'inherit',
-                                  fontSize: 13,
-                                  lineHeight: 1.5,
-                                  resize: 'vertical',
-                                }}
-                              />
-                            </div>
-
-                            <div style={{ fontSize: 11.5, color: '#94a3b8', background: '#11131d', border: '1px solid #1f2433', borderRadius: 8, padding: '8px 10px' }}>
-                              🔗 <b>Target Web:</b> {ap.target_url || 'https://evalorahub.vercel.app'}
-                              <div style={{ color: '#64748b', marginTop: 3 }}>
-                                Catatan: Link ditaruh di bawah caption sampai izin First Comment Meta (<code>pages_manage_engagement</code>) selesai diperbaiki.
-                              </div>
-                            </div>
-
-                            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 4 }}>
-                              <button
-                                style={{ ...S.btn('success'), flex: 1 }}
-                                disabled={busyKey === `${ap.id}-approve`}
-                                onClick={() => decideApproval(ap.id, 'approve')}
-                              >
-                                {busyKey === `${ap.id}-approve` ? 'Menjadwalkan...' : '✅ Approve & Jadwalkan (1 Post)'}
-                              </button>
-                              <button
-                                style={S.btn('ghost')}
-                                onClick={() => copyText(captionValue, 'Caption FB')}
-                              >
-                                📋 Copy
-                              </button>
-                              <button
-                                style={S.btn('danger')}
-                                disabled={busyKey === `${ap.id}-reject`}
-                                onClick={() => decideApproval(ap.id, 'reject')}
-                              >
-                                ❌ Tolak
-                              </button>
-                            </div>
-                          </div>
-                        </div>
-                      );
-                    })}
-                </div>
-              )}
-            </div>
-
-            {/* 24/7 Cloud Breaking News Publisher (works even when laptop is OFF!) */}
-            <div style={S.card}>
-              <h2 style={{ margin: '0 0 4px', fontSize: 16, color: '#fff' }}>🚨 Breaking News AI 24 Jam Terakhir</h2>
-              <p style={{ margin: '0 0 14px', fontSize: 12, color: '#94a3b8' }}>
-                Bisa langsung terbit ke Website EvaloraHub & Facebook Page langsung dari Cloud — <b>walau laptop & n8n sedang mati!</b>
-              </p>
-              {(data?.breakingNews || []).length === 0 ? (
-                <div style={{ color: '#64748b', fontSize: 13 }}>Belum ada breaking news besar dalam 24 jam terakhir.</div>
-              ) : (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-                  {(data?.breakingNews || []).map((b, i) => (
-                    <div
-                      key={i}
-                      style={{
-                        display: 'flex',
-                        justifyContent: 'space-between',
-                        alignItems: 'center',
-                        gap: 12,
-                        flexWrap: 'wrap',
-                        background: '#0b0c12',
-                        border: '1px solid #262a3b',
-                        borderRadius: 10,
-                        padding: 12,
-                      }}
-                    >
-                      <div style={{ flex: 1, minWidth: 220 }}>
-                        <div style={{ fontSize: 11, color: '#f59e0b', fontWeight: 700 }}>{b.source}</div>
-                        <a
-                          href={b.url}
-                          target="_blank"
-                          rel="noreferrer"
-                          style={{ color: '#f8fafc', fontSize: 14, fontWeight: 700, textDecoration: 'none' }}
-                        >
-                          {b.title} ↗
-                        </a>
-                      </div>
-                      <button
-                        style={S.btn('primary')}
-                        disabled={busyKey === `brk-${i}`}
-                        onClick={() => publishBreakingCloud(b, i)}
-                      >
-                        {busyKey === `brk-${i}` ? 'Menerbitkan...' : '🚀 Terbit Instan (Cloud)'}
-                      </button>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
-          </div>
-        )}
-
-        {/* ==================== TAB 3: STUDIO MULTI-PLATFORM (TIKTOK · FB PRO · REDDIT · THREADS) ==================== */}
-        {tab === 'studio' && (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-            <div style={S.card}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10, marginBottom: 12 }}>
-                <div>
-                  <h2 style={{ margin: 0, fontSize: 16, color: '#fff' }}>
-                    🎬 Studio Multi-Platform Zero-Shooting ({readyStudioPacks.length} Siap Posting)
-                  </h2>
-                  <div style={{ fontSize: 12, color: '#94a3b8', marginTop: 3 }}>
-                    Dual-Track: <b>TikTok 10k & FB Personal = Indonesia</b> · <b>Reddit & Threads = English</b>. 100% aman (tidak auto-post ke akun personal/Reddit).
-                  </div>
-                </div>
-                <button
-                  style={S.btn('primary')}
-                  disabled={busyKey === 'generate_studio_pack'}
-                  onClick={() => queueCommand('generate_studio_pack', 'Generate Paket Studio Baru')}
-                >
-                  🎬 Generate Paket Baru
-                </button>
-              </div>
-
-              {/* Platform Filter Chips */}
-              <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 14 }}>
-                {[
-                  { id: 'ALL', label: `Semua (${studioPacks.length})` },
-                  { id: 'tiktok', label: '🎵 TikTok 10k (ID)' },
-                  { id: 'fb_personal', label: '👤 FB Personal Monet (ID)' },
-                  { id: 'reddit', label: '🟠 Reddit (EN)' },
-                  { id: 'threads', label: '🧵 Threads (EN)' },
-                ].map((f) => (
-                  <button
-                    key={f.id}
-                    onClick={() => setStudioFilter(f.id)}
-                    style={{
-                      padding: '6px 12px',
-                      borderRadius: 999,
-                      fontSize: 12,
-                      fontWeight: 700,
-                      cursor: 'pointer',
-                      border: studioFilter === f.id ? '1px solid #38bdf8' : '1px solid #262b3d',
-                      background: studioFilter === f.id ? '#0c2744' : '#0b0c12',
-                      color: studioFilter === f.id ? '#38bdf8' : '#94a3b8',
-                    }}
-                  >
-                    {f.label}
-                  </button>
-                ))}
-              </div>
-
               {studioPacks.length === 0 ? (
-                <div style={{ color: '#64748b', fontSize: 13, padding: '16px 0' }}>
-                  Belum ada paket studio. Klik <b>🎬 Generate Paket Baru</b> untuk membuat Carousel 5-Slide, Auto-Scroll Demo, Motion Video + Voiceover, dan draft FB Personal / Reddit.
+                <div style={{ ...S.softCard, textAlign: 'center', padding: '32px 16px', color: C.muted, fontSize: 13.5 }}>
+                  Studio sudah bersih! Setujui konsep di tab <b>💡 Approval 2-Tahap</b> — aset siap posting (Carousel, Video Suara Lora, FB Pro, Reddit, Threads) otomatis muncul di sini.
                 </div>
               ) : (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
@@ -1237,94 +946,50 @@ export default function AdminClient() {
                       const isVideo = pack.media_format === 'AUTOSCROLL' || pack.media_format === 'MOTION_VIDEO';
                       const isCarousel = pack.media_format === 'CAROUSEL';
                       const isPosted = pack.status === 'posted';
-                      const platBadge = {
-                        tiktok: { label: '🎵 TIKTOK 10K · ID', bg: '#2e1065', color: '#d8b4fe', border: '#7c3aed' },
-                        fb_personal: { label: '👤 FB PERSONAL MONET · ID', bg: '#052e16', color: '#4ade80', border: '#16a34a' },
-                        reddit: { label: '🟠 REDDIT · EN', bg: '#431407', color: '#fdba74', border: '#ea580c' },
-                        threads: { label: '🧵 THREADS · EN', bg: '#1e293b', color: '#e2e8f0', border: '#475569' },
-                      }[pack.platform] || { label: pack.platform.toUpperCase(), bg: '#181a24', color: '#cbd5e1', border: '#334155' };
-
                       return (
-                        <div
-                          key={pack.id}
-                          style={{
-                            background: '#0b0c12',
-                            border: isPosted ? '1px solid #1e293b' : '1px solid #262b3d',
-                            opacity: isPosted ? 0.65 : 1,
-                            borderRadius: 14,
-                            padding: 15,
-                            display: 'flex',
-                            flexDirection: 'column',
-                            gap: 12,
-                          }}
-                        >
-                          {/* Header Badges */}
+                        <div key={pack.id} className="eh-card" style={{ ...S.softCard, opacity: isPosted ? 0.65 : 1, display: 'flex', flexDirection: 'column', gap: 12 }}>
                           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
-                            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
-                              <span style={S.pill(platBadge.bg, platBadge.color, platBadge.border)}>{platBadge.label}</span>
-                              <span style={S.pill('#172554', '#93c5fd', '#1d4ed8')}>{pack.media_format}</span>
-                              {isPosted && <span style={S.pill('#052e16', '#34d399', '#047857')}>✓ SUDAH DIPOSTING</span>}
+                            <div style={{ display: 'flex', gap: 7, flexWrap: 'wrap' }}>
+                              <span style={S.pill(C.forestSoft, C.forestDark, C.forestBorder)}>{pack.platform.toUpperCase()}</span>
+                              <span style={S.pill('#FFFFFF', C.muted, C.sandStrong)}>{pack.media_format}</span>
+                              {isPosted && <span style={S.pill(C.terracottaSoft, C.terracotta, C.terracottaBorder)}>✓ SUDAH DIPOSTING</span>}
                             </div>
                             <button
-                              style={S.btn(isPosted ? 'ghost' : 'success')}
+                              style={S.btn(isPosted ? 'ghost' : 'soft')}
                               disabled={busyKey === `st-${pack.id}`}
                               onClick={() => updateStudioStatus(pack.id, isPosted ? 'ready' : 'posted')}
                             >
-                              {isPosted ? '↩️ Tandai Belum Posting' : '✅ Tandai Sudah Posting'}
+                              {isPosted ? '↩️ Belum Posting' : '✅ Tandai Sudah Posting'}
                             </button>
                           </div>
 
-                          <div style={{ fontWeight: 800, fontSize: 16, color: '#fff' }}>{pack.title}</div>
+                          <div style={{ fontFamily: FONT_SERIF, fontSize: 25, color: C.ink }}>{pack.title}</div>
 
-                          {/* Media Preview: 5-Slide Carousel */}
                           {isCarousel && urls.length > 0 && (
-                            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(165px, 1fr))', gap: 8 }}>
+                            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(160px, 1fr))', gap: 10 }}>
                               {urls.map((u, idx) => (
-                                <div key={idx} style={{ background: '#11131d', borderRadius: 10, overflow: 'hidden', border: '1px solid #1f2433' }}>
+                                <div key={idx} style={{ background: '#FFFFFF', borderRadius: 12, overflow: 'hidden', border: `1px solid ${C.sand}` }}>
                                   <a href={u} target="_blank" rel="noreferrer">
                                     <img src={u} alt={`Slide ${idx + 1}`} style={{ width: '100%', aspectRatio: '4/5', objectFit: 'cover', display: 'block' }} />
                                   </a>
-                                  <div style={{ padding: '6px 8px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 11 }}>
-                                    <span style={{ color: '#94a3b8', fontWeight: 700 }}>Slide {idx + 1}</span>
-                                    <a href={u} download={`tiktok-slide-${idx + 1}.png`} target="_blank" rel="noreferrer" style={{ color: '#38bdf8', textDecoration: 'none', fontWeight: 700 }}>
-                                      ⬇️ Simpan
-                                    </a>
+                                  <div style={{ padding: '7px 10px', display: 'flex', justifyContent: 'space-between', fontSize: 11.5 }}>
+                                    <span style={{ color: C.muted, fontWeight: 700 }}>Slide {idx + 1}</span>
+                                    <a href={u} download target="_blank" rel="noreferrer" style={{ color: C.forest, textDecoration: 'none', fontWeight: 800 }}>⬇️ Simpan</a>
                                   </div>
                                 </div>
                               ))}
                             </div>
                           )}
 
-                          {/* Media Preview: 9:16 Video Player (Auto-Scroll / Motion Video + Edge-TTS) */}
                           {isVideo && urls[0] && (
                             <div style={{ display: 'flex', gap: 16, flexWrap: 'wrap', alignItems: 'flex-start' }}>
-                              <video
-                                src={urls[0]}
-                                controls
-                                playsInline
-                                preload="metadata"
-                                style={{
-                                  width: '100%',
-                                  maxWidth: 270,
-                                  aspectRatio: '9/16',
-                                  borderRadius: 12,
-                                  border: '1px solid #262b3d',
-                                  background: '#000',
-                                }}
-                              />
+                              <video src={urls[0]} controls playsInline preload="metadata" style={{ width: '100%', maxWidth: 260, aspectRatio: '9/16', borderRadius: 14, border: `1px solid ${C.sand}`, background: '#111' }} />
                               <div style={{ flex: 1, minWidth: 220, display: 'flex', flexDirection: 'column', gap: 10 }}>
-                                <a
-                                  href={urls[0]}
-                                  download
-                                  target="_blank"
-                                  rel="noreferrer"
-                                  style={{ ...S.btn('primary'), textDecoration: 'none', alignSelf: 'flex-start' }}
-                                >
-                                  ⬇️ Download MP4 Bersih (Tanpa Watermark)
+                                <a href={urls[0]} download target="_blank" rel="noreferrer" style={{ ...S.btn('primary'), textDecoration: 'none', alignSelf: 'flex-start' }}>
+                                  ⬇️ Download MP4 (Tanpa Watermark)
                                 </a>
                                 {pack.extra_text && (
-                                  <div style={{ background: '#11131d', border: '1px solid #1f2433', borderRadius: 10, padding: 10, fontSize: 12.5, color: '#cbd5e1', lineHeight: 1.5 }}>
-                                    <div style={{ fontSize: 11, fontWeight: 700, color: '#38bdf8', marginBottom: 4 }}>CATATAN / SKRIP VOICEOVER:</div>
+                                  <div style={{ background: '#FFFFFF', border: `1px solid ${C.sand}`, borderRadius: 12, padding: 12, fontSize: 13, color: C.muted, lineHeight: 1.5 }}>
                                     {pack.extra_text}
                                   </div>
                                 )}
@@ -1332,39 +997,25 @@ export default function AdminClient() {
                             </div>
                           )}
 
-                          {/* Text / Caption Box */}
-                          <div style={{ background: '#11131d', border: '1px solid #1f2433', borderRadius: 10, padding: 12 }}>
+                          <div style={{ background: '#FFFFFF', border: `1px solid ${C.sand}`, borderRadius: 12, padding: 13 }}>
                             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
-                              <span style={{ fontSize: 11, fontWeight: 700, color: '#94a3b8' }}>
-                                {pack.platform === 'reddit' ? 'ISI POST REDDIT (PASTE MANUAL):' : pack.platform === 'fb_personal' ? 'DRAFT STATUS FB PERSONAL (PASTE MANUAL):' : 'CAPTION / TEKS UTAMA:'}
-                              </span>
+                              <span style={{ fontSize: 11, fontWeight: 800, color: C.muted, letterSpacing: '0.05em' }}>TEKS / CAPTION</span>
                               <button
-                                style={{ ...S.btn('ghost'), padding: '5px 10px', fontSize: 12 }}
-                                onClick={() =>
-                                  copyText(
-                                    pack.platform === 'reddit' ? `${pack.title}\n\n${pack.caption}` : pack.caption,
-                                    `Draft ${pack.platform}`
-                                  )
-                                }
+                                style={{ ...S.btn('ghost'), padding: '5px 11px', fontSize: 12 }}
+                                onClick={() => copyText(pack.platform === 'reddit' ? `${pack.title}\n\n${pack.caption}` : pack.caption, pack.platform)}
                               >
                                 📋 Copy Teks
                               </button>
                             </div>
-                            <div style={{ whiteSpace: 'pre-wrap', fontSize: 13.5, lineHeight: 1.55, color: '#f1f5f9' }}>
-                              {pack.caption}
-                            </div>
+                            <div style={{ whiteSpace: 'pre-wrap', fontSize: 13.5, lineHeight: 1.6, color: C.ink }}>{pack.caption}</div>
                           </div>
 
-                          {/* Extra Info / Threads Reply / Safety Note */}
                           {!isVideo && pack.extra_text && (
-                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap', background: '#121520', border: '1px solid #222738', borderRadius: 10, padding: '9px 12px', fontSize: 12, color: '#94a3b8' }}>
+                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap', background: C.forestSoft, border: `1px solid ${C.forestBorder}`, borderRadius: 10, padding: '9px 12px', fontSize: 12.5, color: C.forestDark }}>
                               <span>{pack.extra_text}</span>
                               {pack.platform === 'threads' && (
-                                <button
-                                  style={{ ...S.btn('ghost'), padding: '5px 10px', fontSize: 11.5 }}
-                                  onClick={() => copyText(pack.extra_text, 'Reply Threads')}
-                                >
-                                  📋 Copy Reply Link
+                                <button style={{ ...S.btn('ghost'), padding: '5px 10px', fontSize: 12 }} onClick={() => copyText(pack.extra_text, 'Reply Threads')}>
+                                  📋 Copy Reply
                                 </button>
                               )}
                             </div>
@@ -1378,191 +1029,233 @@ export default function AdminClient() {
           </div>
         )}
 
-        {/* ==================== TAB 3: RADAR CUAN REFERRAL ==================== */}
-        {tab === 'radar' && (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-            {/* Quick Paste Referral Box */}
-            <div style={S.card}>
-              <h2 style={{ margin: '0 0 6px', fontSize: 16, color: '#fff' }}>🔗 Pasang Link Referral Cepat dari HP</h2>
-              <p style={{ margin: '0 0 12px', fontSize: 12, color: '#94a3b8' }}>
-                Paste link referral apa saja (micro1, Mercor, Outlier, REX, Alignerr) → otomatis mencocokkan & mengganti link apply di Website EvaloraHub secara instan!
-              </p>
-              <form
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  if (quickRefUrl.trim()) attachReferral(null, quickRefUrl.trim());
-                }}
-                style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}
-              >
-                <input
-                  value={quickRefUrl}
-                  onChange={(e) => setQuickRefUrl(e.target.value)}
-                  placeholder="https://jobs.micro1.ai/post/...?referralCode=..."
-                  style={{ ...S.input, flex: 1, minWidth: 220 }}
-                />
-                <button type="submit" style={S.btn('success')} disabled={busyKey === 'ref-quick'}>
-                  {busyKey === 'ref-quick' ? 'Mencocokkan...' : 'Pasang ke Web'}
-                </button>
-              </form>
+        {/* ==================== TAB 3: CO-PILOT & RINGKASAN ==================== */}
+        {tab === 'copilot' && (
+          <div className="eh-fade" style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
+            {/* 4 Clean Editorial Stat Cards */}
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 12 }}>
+              <div className="eh-card" style={{ ...S.card, padding: 18, cursor: 'pointer' }} onClick={() => setTab('approvals')}>
+                <div style={{ fontSize: 11, fontWeight: 800, color: C.muted, letterSpacing: '0.06em' }}>KONSEP TAHAP 1</div>
+                <div style={{ fontFamily: FONT_SERIF, fontSize: 42, lineHeight: 1.1, color: C.terracotta, marginTop: 4 }}>
+                  {data?.stats?.conceptPending ?? 0}
+                </div>
+                <div style={{ fontSize: 12, color: C.muted }}>Menunggu review ide (0 token render)</div>
+              </div>
+              <div className="eh-card" style={{ ...S.card, padding: 18, cursor: 'pointer' }} onClick={() => setTab('studio')}>
+                <div style={{ fontSize: 11, fontWeight: 800, color: C.muted, letterSpacing: '0.06em' }}>STUDIO SIAP POSTING</div>
+                <div style={{ fontFamily: FONT_SERIF, fontSize: 42, lineHeight: 1.1, color: C.forest, marginTop: 4 }}>
+                  {readyStudioPacks.length}
+                </div>
+                <div style={{ fontSize: 12, color: C.muted }}>TikTok · FB Pro · Reddit · Threads</div>
+              </div>
+              <div className="eh-card" style={{ ...S.card, padding: 18, cursor: 'pointer' }} onClick={() => setTab('fb')}>
+                <div style={{ fontSize: 11, fontWeight: 800, color: C.muted, letterSpacing: '0.06em' }}>JADWAL FB AKTIF</div>
+                <div style={{ fontFamily: FONT_SERIF, fontSize: 42, lineHeight: 1.1, color: C.ink, marginTop: 4 }}>
+                  {data?.stats?.fbScheduled ?? 0}
+                </div>
+                <div style={{ fontSize: 12, color: C.muted }}>{fbRunway > 0 ? `Aman ±${fbRunway} hari` : 'Mode draft aman (0 post)'}</div>
+              </div>
+              <div className="eh-card" style={{ ...S.card, padding: 18 }}>
+                <div style={{ fontSize: 11, fontWeight: 800, color: C.muted, letterSpacing: '0.06em' }}>LOWONGAN LIVE WEB</div>
+                <div style={{ fontFamily: FONT_SERIF, fontSize: 42, lineHeight: 1.1, color: C.forest, marginTop: 4 }}>
+                  {(data?.stats?.openJobs || 0).toLocaleString()}
+                </div>
+                <div style={{ fontSize: 12, color: C.muted }}>{data?.stats?.activeReferrals ?? 0} referral aktif (via Sheets)</div>
+              </div>
             </div>
 
-            {/* Ranked High-Pay Unreferred Jobs */}
-            <div style={S.card}>
-              <h2 style={{ margin: '0 0 4px', fontSize: 16, color: '#fff' }}>💰 Radar Job Gaji Tertinggi (Belum Ada Referral!)</h2>
-              <p style={{ margin: '0 0 14px', fontSize: 12, color: '#94a3b8' }}>
-                Prioritas cuan tertinggi dari database 4.900+ job EvaloraHub yang belum kamu pasang link referral-nya.
-              </p>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-                {(data?.highPayJobs || []).map((job) => (
-                  <div
-                    key={job.id}
+            {/* Quick Actions */}
+            <div style={{ ...S.card, display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center', justifyContent: 'space-between' }}>
+              <div>
+                <div style={{ fontWeight: 800, fontSize: 14, color: C.ink }}>⚡ Aksi Cepat Studio Lora</div>
+                <div style={{ fontSize: 12.5, color: C.muted }}>Semua pengajuan masuk Tahap 1 dulu dalam Bahasa Indonesia — aman & hemat token.</div>
+              </div>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+                <button style={S.btn('primary')} disabled={busyKey === 'generate_concepts'} onClick={() => queueCommand('generate_concepts', 'Ajukan Konsep Ringan Baru')}>
+                  💡 Ajukan Konsep Baru
+                </button>
+                <button style={S.btn('ghost')} disabled={busyKey === 'cloud_briefing'} onClick={triggerCloudBriefing}>
+                  📩 Kirim Briefing Email
+                </button>
+              </div>
+            </div>
+
+            {/* Conversational Co-Pilot Chat */}
+            <div style={{ ...S.card, display: 'flex', flexDirection: 'column', gap: 14 }}>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
+                <div>
+                  <h2 style={{ fontFamily: FONT_SERIF, fontSize: 28, fontWeight: 400, margin: 0, color: C.ink }}>Obrolan Co-Pilot 24/7</h2>
+                  <div style={{ fontSize: 12.5, color: C.muted }}>Diskusi ide konten ringan bareng Lora, cek data FB, atau minta poles sudut cerita.</div>
+                </div>
+                {(data?.chatMessages?.length || 0) > 0 && (
+                  <button onClick={clearChat} style={{ ...S.btn('ghost'), padding: '6px 12px', fontSize: 12 }}>
+                    Bersihkan Chat
+                  </button>
+                )}
+              </div>
+
+              <div style={{ display: 'flex', gap: 7, flexWrap: 'wrap' }}>
+                {QUICK_PROMPTS.map((qp, i) => (
+                  <button
+                    key={i}
+                    onClick={() => sendChat(qp)}
+                    disabled={chatSending}
                     style={{
-                      background: '#0b0c12',
-                      border: '1px solid #222638',
-                      borderRadius: 12,
-                      padding: 12,
-                      display: 'flex',
-                      flexDirection: 'column',
-                      gap: 8,
+                      background: C.surfaceSoft,
+                      border: `1px solid ${C.sandStrong}`,
+                      color: C.forestDark,
+                      borderRadius: 999,
+                      padding: '7px 13px',
+                      fontSize: 12.5,
+                      fontWeight: 600,
+                      cursor: 'pointer',
                     }}
                   >
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 8, flexWrap: 'wrap' }}>
-                      <div>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                          <span style={S.pill('#172554', '#93c5fd', '#1d4ed8')}>{job.platform}</span>
-                          <span style={S.pill('#052e16', '#34d399', '#047857')}>{job.pay}</span>
-                        </div>
-                        <div style={{ fontWeight: 700, fontSize: 15, color: '#fff', marginTop: 6 }}>{job.project_name}</div>
-                      </div>
-                      <a href={job.source_url} target="_blank" rel="noreferrer" style={{ ...S.btn('ghost'), textDecoration: 'none', fontSize: 12 }}>
-                        Buka Job ↗
-                      </a>
-                    </div>
-                    <div style={{ display: 'flex', gap: 8 }}>
-                      <input
-                        value={inlineRefMap[job.id] || ''}
-                        onChange={(e) => setInlineRefMap((m) => ({ ...m, [job.id]: e.target.value }))}
-                        placeholder="Paste link referral untuk job ini..."
-                        style={{ ...S.input, padding: '8px 12px', fontSize: 13 }}
-                      />
-                      <button
-                        style={{ ...S.btn('success'), whiteSpace: 'nowrap', padding: '8px 12px' }}
-                        disabled={busyKey === `ref-${job.id}` || !(inlineRefMap[job.id] || '').trim()}
-                        onClick={() => attachReferral(job.id, inlineRefMap[job.id])}
-                      >
-                        Pasang
-                      </button>
-                    </div>
-                  </div>
+                    {qp}
+                  </button>
                 ))}
               </div>
+
+              <div
+                style={{
+                  minHeight: 220,
+                  maxHeight: 400,
+                  overflowY: 'auto',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: 10,
+                  padding: '12px',
+                  background: C.surfaceSoft,
+                  border: `1px solid ${C.sand}`,
+                  borderRadius: 14,
+                }}
+              >
+                {(data?.chatMessages || []).length === 0 && (
+                  <div style={{ color: C.muted, fontSize: 13.5, padding: '28px 12px', textAlign: 'center' }}>
+                    Halo! Pilih topik cepat di atas atau langsung ngobrol di bawah 👇
+                  </div>
+                )}
+                {(data?.chatMessages || []).map((m) => (
+                  <div
+                    key={m.id}
+                    style={{
+                      alignSelf: m.role === 'user' ? 'flex-end' : 'flex-start',
+                      maxWidth: '86%',
+                      background: m.role === 'user' ? C.forest : '#FFFFFF',
+                      border: m.role === 'user' ? `1px solid ${C.forest}` : `1px solid ${C.sand}`,
+                      color: m.role === 'user' ? '#FFFDF9' : C.ink,
+                      borderRadius: 14,
+                      padding: '11px 15px',
+                      fontSize: 13.5,
+                      lineHeight: 1.6,
+                      whiteSpace: 'pre-wrap',
+                    }}
+                  >
+                    {m.content}
+                  </div>
+                ))}
+                {chatSending && (
+                  <div style={{ alignSelf: 'flex-start', color: C.muted, fontSize: 12.5, padding: '4px 8px' }}>
+                    Co-Pilot sedang mengetik...
+                  </div>
+                )}
+                <div ref={chatEndRef} />
+              </div>
+
+              <form onSubmit={(e) => { e.preventDefault(); sendChat(); }} style={{ display: 'flex', gap: 8 }}>
+                <input
+                  value={chatInput}
+                  onChange={(e) => setChatInput(e.target.value)}
+                  placeholder="Tanya ide konten ringan, performa FB, atau minta poles skrip..."
+                  style={S.input}
+                  disabled={chatSending}
+                />
+                <button type="submit" style={{ ...S.btn('primary'), whiteSpace: 'nowrap' }} disabled={chatSending}>
+                  Kirim →
+                </button>
+              </form>
             </div>
           </div>
         )}
 
         {/* ==================== TAB 4: FB & JADWAL ==================== */}
         {tab === 'fb' && (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-            {/* Scheduled Queue on Meta */}
+          <div className="eh-fade" style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
             <div style={S.card}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
-                <h2 style={{ margin: 0, fontSize: 16, color: '#fff' }}>
-                  🗓️ Antrean Terjadwal Live di Server Facebook ({data?.fb?.scheduledCount || 0})
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12, flexWrap: 'wrap', gap: 8 }}>
+                <h2 style={{ fontFamily: FONT_SERIF, fontSize: 28, fontWeight: 400, margin: 0, color: C.ink }}>
+                  Antrean Terjadwal di Server Facebook ({data?.fb?.scheduledCount || 0})
                 </h2>
-                <span style={S.pill(fbRunway < 2 ? '#451a03' : '#052e16', fbRunway < 2 ? '#fcd34d' : '#4ade80')}>
-                  {fbRunway > 0 ? `Sampai ${data?.fb?.furthestWib}` : 'Kosong'}
+                <span style={S.pill(fbRunway > 0 ? C.forestSoft : C.amberSoft, fbRunway > 0 ? C.forestDark : C.amberText)}>
+                  {fbRunway > 0 ? `Aman sampai ${data?.fb?.furthestWib}` : 'Kosong (Mode Draft)'}
                 </span>
               </div>
-              {data?.fb?.error && <div style={{ color: '#f87171', fontSize: 12, marginBottom: 8 }}>FB API: {data.fb.error}</div>}
+              {data?.fb?.error && <div style={{ color: C.danger, fontSize: 12.5, marginBottom: 8 }}>FB API: {data.fb.error}</div>}
               {(data?.fb?.scheduled || []).length === 0 ? (
-                <div style={{ color: '#64748b', fontSize: 13 }}>Belum ada post terjadwal di Facebook Page.</div>
+                <div style={{ color: C.muted, fontSize: 13.5 }}>Belum ada post terjadwal di Facebook Page.</div>
               ) : (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
                   {data.fb.scheduled.map((s) => (
-                    <div
-                      key={s.id}
-                      style={{
-                        display: 'flex',
-                        justifyContent: 'space-between',
-                        gap: 10,
-                        padding: '8px 10px',
-                        background: '#0b0c12',
-                        borderRadius: 8,
-                        border: '1px solid #1e2230',
-                        fontSize: 13,
-                      }}
-                    >
-                      <span style={{ color: '#38bdf8', fontWeight: 700, whiteSpace: 'nowrap' }}>{s.scheduledWib}</span>
-                      <span style={{ color: '#cbd5e1', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                        {s.preview || '(Postingan terjadwal)'}
-                      </span>
+                    <div key={s.id} style={{ display: 'flex', justifyContent: 'space-between', gap: 12, padding: '10px 12px', background: C.surfaceSoft, borderRadius: 10, border: `1px solid ${C.sand}`, fontSize: 13 }}>
+                      <span style={{ color: C.forest, fontWeight: 800, whiteSpace: 'nowrap' }}>{s.scheduledWib}</span>
+                      <span style={{ color: C.ink, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{s.preview || '(Postingan terjadwal)'}</span>
                     </div>
                   ))}
                 </div>
               )}
             </div>
 
-            {/* Recent Published FB Posts Performance */}
             <div style={S.card}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12, flexWrap: 'wrap', gap: 8 }}>
-                <h2 style={{ margin: 0, fontSize: 16, color: '#fff' }}>📈 10 Postingan FB Terbaru ({data?.fb?.pageName || 'Evalora'})</h2>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14, flexWrap: 'wrap', gap: 8 }}>
+                <h2 style={{ fontFamily: FONT_SERIF, fontSize: 28, fontWeight: 400, margin: 0, color: C.ink }}>
+                  10 Postingan FB Terbaru ({data?.fb?.pageName || 'Evalora'})
+                </h2>
                 {data?.fb?.followersCount > 0 && (
-                  <span style={S.pill('#172554', '#93c5fd', '#1d4ed8')}>👥 {data.fb.followersCount} Followers</span>
+                  <span style={S.pill(C.forestSoft, C.forestDark, C.forestBorder)}>👥 {data.fb.followersCount} Followers</span>
                 )}
               </div>
               {(data?.fb?.recentPosts || []).length === 0 ? (
-                <div style={{ color: '#64748b', fontSize: 13 }}>Belum ada postingan terbaca.</div>
+                <div style={{ color: C.muted, fontSize: 13.5 }}>Belum ada postingan terbaca.</div>
               ) : (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 9 }}>
                   {(data?.fb?.recentPosts || []).map((p) => (
-                    <div
-                      key={p.id}
-                      style={{
-                        display: 'flex',
-                        justifyContent: 'space-between',
-                        alignItems: 'center',
-                        gap: 12,
-                        flexWrap: 'wrap',
-                        background: '#0b0c12',
-                        border: '1px solid #1e2230',
-                        borderRadius: 10,
-                        padding: 10,
-                      }}
-                    >
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 10, flex: 1, minWidth: 200 }}>
-                        {p.picture && (
-                          <img src={p.picture} alt="" style={{ width: 52, height: 40, objectFit: 'cover', borderRadius: 6 }} />
-                        )}
+                    <div key={p.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, flexWrap: 'wrap', background: C.surfaceSoft, border: `1px solid ${C.sand}`, borderRadius: 12, padding: 11 }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 12, flex: 1, minWidth: 200 }}>
+                        {p.picture && <img src={p.picture} alt="" style={{ width: 52, height: 42, objectFit: 'cover', borderRadius: 8 }} />}
                         <div>
-                          <div style={{ fontSize: 11, color: '#64748b' }}>{p.createdWib}</div>
-                          <a href={p.permalink} target="_blank" rel="noreferrer" style={{ color: '#f1f5f9', fontSize: 13, fontWeight: 600, textDecoration: 'none' }}>
+                          <div style={{ fontSize: 11.5, color: C.muted }}>{p.createdWib}</div>
+                          <a href={p.permalink} target="_blank" rel="noreferrer" style={{ color: C.ink, fontSize: 13.5, fontWeight: 700, textDecoration: 'none' }}>
                             {p.preview} ↗
                           </a>
                         </div>
                       </div>
-                      <div style={{ display: 'flex', gap: 10, fontSize: 12, fontWeight: 700 }}>
-                        <span style={{ color: '#34d399' }}>↗️ {p.shares} shares</span>
-                      </div>
+                      <span style={{ color: C.forest, fontSize: 12.5, fontWeight: 800 }}>↗️ {p.shares} shares</span>
                     </div>
                   ))}
                 </div>
               )}
             </div>
 
-            {/* Laptop Command Queue */}
-            <div style={S.card}>
-              <h2 style={{ margin: '0 0 10px', fontSize: 15, color: '#fff' }}>💻 Riwayat Perintah ke Laptop n8n</h2>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-                {(data?.commands || []).map((c) => (
-                  <div key={c.id} style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, padding: '6px 10px', background: '#0b0c12', borderRadius: 8 }}>
-                    <span style={{ color: '#e2e8f0', fontWeight: 600 }}>{c.command}</span>
-                    <span style={{ color: c.status === 'done' ? '#4ade80' : c.status === 'failed' ? '#f87171' : '#fbbf24' }}>
-                      {c.status.toUpperCase()}
-                    </span>
-                  </div>
-                ))}
+            {/* Optional Breaking News Radar */}
+            {(data?.breakingNews || []).length > 0 && (
+              <div style={S.card}>
+                <h2 style={{ fontFamily: FONT_SERIF, fontSize: 26, fontWeight: 400, margin: '0 0 6px', color: C.ink }}>Berita AI 24 Jam Terakhir (Opsional)</h2>
+                <p style={{ margin: '0 0 12px', fontSize: 12.5, color: C.muted }}>Hanya pakai kalau ada berita yang beneran ngaruh ke skill/pekerjaan audiens.</p>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 9 }}>
+                  {(data?.breakingNews || []).map((b, i) => (
+                    <div key={i} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, flexWrap: 'wrap', background: C.surfaceSoft, border: `1px solid ${C.sand}`, borderRadius: 12, padding: 12 }}>
+                      <div style={{ flex: 1, minWidth: 200 }}>
+                        <div style={{ fontSize: 11, color: C.terracotta, fontWeight: 800 }}>{b.source}</div>
+                        <a href={b.url} target="_blank" rel="noreferrer" style={{ color: C.ink, fontSize: 13.5, fontWeight: 700, textDecoration: 'none' }}>{b.title} ↗</a>
+                      </div>
+                      <button style={S.btn('ghost')} disabled={busyKey === `brk-${i}`} onClick={() => publishBreakingCloud(b, i)}>
+                        {busyKey === `brk-${i}` ? 'Menerbitkan...' : '🚀 Terbit Instan'}
+                      </button>
+                    </div>
+                  ))}
+                </div>
               </div>
-            </div>
+            )}
           </div>
         )}
       </div>

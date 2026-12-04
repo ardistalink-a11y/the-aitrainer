@@ -4,7 +4,6 @@ import {
   formatWib,
   getBreakingNews24h,
   getFacebookTelemetry,
-  getHighPayUnreferredJobs,
   getSupabaseAdmin,
 } from '../../../../lib/adminServer';
 
@@ -20,7 +19,6 @@ export async function GET() {
 
     const [
       fb,
-      highPayJobs,
       newsRadar,
       totalOpenRes,
       activeRefRes,
@@ -31,10 +29,9 @@ export async function GET() {
       chatRes,
     ] = await Promise.all([
       getFacebookTelemetry(),
-      getHighPayUnreferredJobs(20),
       getBreakingNews24h(),
       sb.from('projects').select('id', { count: 'exact', head: true }).eq('status', 'open'),
-      sb.from('projects').select('id, platform, project_name, pay, referral_url').eq('is_referral', true).order('created_at', { ascending: false }).limit(50),
+      sb.from('projects').select('id', { count: 'exact', head: true }).eq('is_referral', true),
       sb.from('admin_approvals').select('*').order('scheduled_for', { ascending: true, nullsFirst: false }).order('created_at', { ascending: false }).limit(40),
       sb.from('admin_studio_packs').select('*').neq('status', 'archived').order('created_at', { ascending: false }).limit(30),
       sb.from('admin_heartbeat').select('*').eq('id', 'local_n8n').maybeSingle(),
@@ -61,7 +58,7 @@ export async function GET() {
       },
       stats: {
         openJobs: totalOpenRes.count || 0,
-        activeReferrals: (activeRefRes.data || []).length,
+        activeReferrals: activeRefRes.count || 0,
         fbScheduled: fb.scheduledCount || 0,
         fbRunwayDays: fb.runwayDays || 0,
         conceptPending: conceptApprovals.filter((a) => a.status === 'concept_pending').length,
@@ -70,8 +67,6 @@ export async function GET() {
         breaking24h: newsRadar.breaking.length,
       },
       fb,
-      highPayJobs,
-      activeReferralList: activeRefRes.data || [],
       approvals,
       studioPacks,
       commands: commandsRes.data || [],
