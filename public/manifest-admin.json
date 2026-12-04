@@ -1,16 +1,19 @@
 {
-  "name": "EvaloraHub Co-Pilot",
-  "short_name": "EvaloraHQ",
-  "description": "Private 24/7 AI Operations Co-Pilot & Content Control Center for EvaloraHub",
+  "name": "EvaloraHub Studio",
+  "short_name": "EvaloraStudio",
+  "description": "Private 24/7 Content Studio, Alert Monitor & Control Center for EvaloraHub",
   "start_url": "/admin",
+  "scope": "/",
   "display": "standalone",
-  "background_color": "#07070a",
-  "theme_color": "#07070a",
+  "orientation": "portrait",
+  "background_color": "#F6F1E7",
+  "theme_color": "#0D0D0D",
   "icons": [
     {
       "src": "/icon.svg",
       "sizes": "any",
-      "type": "image/svg+xml"
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
     }
   ]
 }

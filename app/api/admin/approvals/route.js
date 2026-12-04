@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { isAuthenticatedRequest } from '../../../../lib/adminAuth';
-import { getSupabaseAdmin } from '../../../../lib/adminServer';
+import { getSupabaseAdmin, logAdminAlert } from '../../../../lib/adminServer';
 
 export const dynamic = 'force-dynamic';
 
@@ -268,6 +268,12 @@ export async function POST(request) {
 
     return NextResponse.json({ ok: true, id, status: 'approved' });
   } catch (err) {
+    await logAdminAlert({
+      level: 'error',
+      source: 'Approvals / FB Schedule',
+      title: 'Gagal memproses approval atau jadwal FB',
+      detail: err.message,
+    });
     return NextResponse.json({ error: err.message }, { status: 500 });
   }
 }

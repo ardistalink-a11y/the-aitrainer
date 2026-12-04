@@ -1,0 +1,58 @@
+name: Build EvaloraStudio Android APK
+
+on:
+  push:
+    paths:
+      - 'android-apk/**'
+      - '.github/workflows/build-admin-apk.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+
+      - name: Compile EvaloraStudio APK
+        working-directory: android-apk
+        run: gradle assembleRelease --no-daemon
+
+      - name: Rename APK cleanly
+        run: cp android-apk/app/build/outputs/apk/release/app-release.apk EvaloraStudio-Admin.apk
+
+      - name: Upload APK Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: EvaloraStudio-Admin-APK
+          path: EvaloraStudio-Admin.apk
+          retention-days: 90
+
+      - name: Publish Direct Download Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: evalora-studio-apk
+          name: EvaloraStudio Admin APK (Android)
+          body: |
+            Aplikasi Android resmi untuk memantau **EvaloraHub Studio (`/admin`)**, menerima notifikasi peringatan error langsung di HP, approve konten, dan download media TikTok/Reels!
+
+            **Cara Install di Android:**
+            1. Download file `EvaloraStudio-Admin.apk` di bawah.
+            2. Buka file APK → izinkan "Install dari sumber ini" → Install.
+            3. Buka aplikasi **EvaloraStudio**, login pakai PIN kamu (login tersimpan otomatis!).
+          files: EvaloraStudio-Admin.apk
+          make_latest: true

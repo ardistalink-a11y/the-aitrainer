@@ -145,6 +145,11 @@ export default function AdminClient() {
   const [batchDays, setBatchDays] = useState(1);
   const [approvalFilter, setApprovalFilter] = useState('ALL');
   const [studioFilter, setStudioFilter] = useState('ALL');
+  const [alertsOpen, setAlertsOpen] = useState(false);
+  const [notifPerm, setNotifPerm] = useState('default');
+  const [installPrompt, setInstallPrompt] = useState(null);
+  const seenAlertsRef = useRef(new Set());
+  const firstAlertSyncRef = useRef(true);
 
   const notify = (msg) => {
     setToast(msg);
@@ -185,6 +190,111 @@ export default function AdminClient() {
   useEffect(() => {
     chatEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [data?.chatMessages?.length, chatSending]);
+
+  // Register PWA Service Worker, capture Android Install Prompt, & track Notification Permission
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    if ('Notification' in window) setNotifPerm(Notification.permission);
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('/sw-admin.js').catch(() => {});
+    }
+    const onBeforeInstall = (e) => {
+      e.preventDefault();
+      setInstallPrompt(e);
+    };
+    window.addEventListener('beforeinstallprompt', onBeforeInstall);
+    return () => window.removeEventListener('beforeinstallprompt', onBeforeInstall);
+  }, []);
+
+  // Fire native Android APK or Browser/PWA notification whenever a brand-new error/alert arrives!
+  const fireDeviceNotification = useCallback((title, body) => {
+    try {
+      if (typeof window !== 'undefined' && window.EvaloraAndroid && typeof window.EvaloraAndroid.notify === 'function') {
+        window.EvaloraAndroid.notify(title, body);
+        return;
+      }
+      if (typeof window !== 'undefined' && 'Notification' in window && Notification.permission === 'granted') {
+        if ('serviceWorker' in navigator) {
+          navigator.serviceWorker.ready.then((reg) => {
+            reg.showNotification(title, { body, icon: '/icon.svg', badge: '/icon.svg', tag: `evalora-${Date.now()}` });
+          }).catch(() => {
+            new Notification(title, { body, icon: '/icon.svg' });
+          });
+        } else {
+          new Notification(title, { body, icon: '/icon.svg' });
+        }
+      }
+    } catch {}
+  }, []);
+
+  useEffect(() => {
+    const list = data?.alerts || [];
+    if (!list.length) return;
+    if (firstAlertSyncRef.current) {
+      for (const a of list) seenAlertsRef.current.add(a.id);
+      firstAlertSyncRef.current = false;
+      return;
+    }
+    for (const a of list) {
+      if (!seenAlertsRef.current.has(a.id)) {
+        seenAlertsRef.current.add(a.id);
+        fireDeviceNotification(`EvaloraStudio · ${a.source}`, `${a.title}${a.detail ? ' — ' + a.detail.slice(0, 120) : ''}`);
+      }
+    }
+  }, [data?.alerts, fireDeviceNotification]);
+
+  async function enableMobileNotifications() {
+    if (typeof window !== 'undefined' && window.EvaloraAndroid) {
+      notify('🔔 Notifikasi APK Android sudah aktif otomatis!');
+      return;
+    }
+    if (typeof window === 'undefined' || !('Notification' in window)) {
+      notify('⚠️ Browser ini belum mendukung notifikasi — gunakan APK Android atau Chrome Android.');
+      return;
+    }
+    const perm = await Notification.requestPermission();
+    setNotifPerm(perm);
+    if (perm === 'granted') {
+      fireDeviceNotification('EvaloraHub Studio', 'Notifikasi peringatan & error sudah aktif di perangkat ini!');
+      notify('🔔 Notifikasi HP/Browser aktif!');
+    } else {
+      notify('⚠️ Izin notifikasi ditolak di pengaturan browser.');
+    }
+  }
+
+  async function triggerPwaInstall() {
+    if (!installPrompt) return;
+    installPrompt.prompt();
+    const res = await installPrompt.userChoice;
+    if (res?.outcome === 'accepted') {
+      setInstallPrompt(null);
+      notify('📲 EvaloraStudio berhasil dipasang ke layar utama HP!');
+    }
+  }
+
+  async function handleAlertAction(action, id = '') {
+    setBusyKey(`alert-${action}-${id}`);
+    try {
+      const res = await fetch('/api/admin/alerts', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action, ...(id ? { id } : {}) }),
+      });
+      const j = await res.json();
+      if (!res.ok) throw new Error(j.error || 'Gagal');
+      if (action === 'test') {
+        fireDeviceNotification('Tes Notifikasi EvaloraStudio', 'Semua peringatan error akan langsung muncul seperti ini!');
+        notify('🧪 Notifikasi tes dikirim!');
+      } else if (action === 'resolve_all') {
+        notify('✓ Semua peringatan sudah dibersihkan.');
+      }
+      await fetchOverview(true);
+    } catch (e) {
+      notify('⚠️ ' + e.message);
+    } finally {
+      setBusyKey('');
+    }
+  }
 
   async function handleLogin(e) {
     e.preventDefault();
@@ -437,6 +547,8 @@ export default function AdminClient() {
   const readyStudioPacks = studioPacks.filter((p) => p.status === 'ready');
   const laptopOnline = Boolean(data?.laptop?.online);
   const fbRunway = data?.stats?.fbRunwayDays || 0;
+  const alerts = data?.alerts || [];
+  const errorAlertCount = alerts.filter((a) => a.level === 'error').length;
 
   return (
     <div className="eh-studio" style={S.page}>
@@ -481,6 +593,22 @@ export default function AdminClient() {
               <span style={{ width: 7, height: 7, borderRadius: '50%', background: laptopOnline ? C.forest : C.faint }} />
               {laptopOnline ? 'Studio Laptop Online' : 'Cloud Mode 24/7'}
             </span>
+            {installPrompt && (
+              <button onClick={triggerPwaInstall} style={{ ...S.btn('forest'), padding: '8px 13px', fontSize: 12.5 }}>
+                📲 Install App
+              </button>
+            )}
+            <button
+              onClick={() => setAlertsOpen((v) => !v)}
+              style={{
+                ...S.btn(errorAlertCount > 0 ? 'danger' : 'ghost'),
+                padding: '8px 13px',
+                position: 'relative',
+              }}
+              title="Pusat Peringatan & Log Error"
+            >
+              🔔 {alerts.length > 0 ? `(${alerts.length})` : ''}
+            </button>
             <button onClick={() => fetchOverview()} style={{ ...S.btn('ghost'), padding: '8px 12px' }} disabled={loading} title="Refresh data">
               {loading ? '...' : '↻'}
             </button>
@@ -490,6 +618,143 @@ export default function AdminClient() {
           </div>
         </div>
       </header>
+
+      {/* Live Error Banner + Alert Center Drawer */}
+      {(errorAlertCount > 0 || alertsOpen) && (
+        <div style={{ maxWidth: 1120, margin: '14px auto 0', padding: '0 16px' }}>
+          {errorAlertCount > 0 && !alertsOpen && (
+            <div
+              className="eh-fade"
+              onClick={() => setAlertsOpen(true)}
+              style={{
+                background: '#FEF2F2',
+                border: '1.5px solid #F5B5B5',
+                borderRadius: 16,
+                padding: '13px 18px',
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                gap: 12,
+                flexWrap: 'wrap',
+                cursor: 'pointer',
+              }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                <span style={{ fontSize: 18 }}>🚨</span>
+                <div>
+                  <div style={{ fontSize: 13.5, fontWeight: 800, color: '#991B1B' }}>
+                    Ada {errorAlertCount} Error Membutuhkan Perhatian — {alerts.find((a) => a.level === 'error')?.title}
+                  </div>
+                  <div style={{ fontSize: 12, color: '#7F1D1D', marginTop: 2 }}>
+                    Klik di sini untuk lihat detail error & solusinya.
+                  </div>
+                </div>
+              </div>
+              <span style={{ ...S.pill('#FFFFFF', '#991B1B', '#F5B5B5') }}>Lihat Detail →</span>
+            </div>
+          )}
+
+          {alertsOpen && (
+            <div className="eh-fade" style={{ ...S.card, border: `1.5px solid ${errorAlertCount > 0 ? '#F5B5B5' : C.sandStrong}`, marginTop: 4 }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap', marginBottom: 14 }}>
+                <div>
+                  <div style={{ fontSize: 15, fontWeight: 800, color: C.ink }}>🔔 Pusat Peringatan, Error & Notifikasi HP</div>
+                  <div style={{ fontSize: 12, color: C.muted, marginTop: 2 }}>
+                    Semua error dari FB Graph API, Auto First Comment, Studio Laptop, dan Render muncul otomatis di sini.
+                  </div>
+                </div>
+                <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                  {notifPerm !== 'granted' && (
+                    <button style={{ ...S.btn('forest'), padding: '7px 12px', fontSize: 12 }} onClick={enableMobileNotifications}>
+                      🔔 Aktifkan Notifikasi HP
+                    </button>
+                  )}
+                  <button
+                    style={{ ...S.btn('ghost'), padding: '7px 12px', fontSize: 12 }}
+                    disabled={busyKey === 'alert-test-'}
+                    onClick={() => handleAlertAction('test')}
+                  >
+                    🧪 Tes Notif
+                  </button>
+                  <a
+                    href="https://github.com/ardistalink-a11y/the-aitrainer/releases/download/evalora-studio-apk/EvaloraStudio-Admin.apk"
+                    target="_blank"
+                    rel="noreferrer"
+                    style={{ ...S.btn('primary'), padding: '7px 12px', fontSize: 12, textDecoration: 'none' }}
+                  >
+                    🤖 Download APK Android
+                  </a>
+                  {alerts.some((a) => !a.ephemeral) && (
+                    <button
+                      style={{ ...S.btn('ghost'), padding: '7px 12px', fontSize: 12 }}
+                      disabled={busyKey === 'alert-resolve_all-'}
+                      onClick={() => handleAlertAction('resolve_all')}
+                    >
+                      ✓ Bersihkan Semua
+                    </button>
+                  )}
+                  <button style={{ ...S.btn('ghost'), padding: '7px 11px', fontSize: 12 }} onClick={() => setAlertsOpen(false)}>
+                    ✕ Tutup
+                  </button>
+                </div>
+              </div>
+
+              {alerts.length === 0 ? (
+                <div style={{ ...S.softCard, padding: '16px', textAlign: 'center', fontSize: 13, color: C.forestDark, background: C.forestSoft, borderColor: C.forestBorder }}>
+                  ✅ Semua sistem sehat! Tidak ada error di Facebook, Cloud, maupun Studio Laptop.
+                </div>
+              ) : (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                  {alerts.map((al) => {
+                    const isErr = al.level === 'error';
+                    const isWarn = al.level === 'warning';
+                    return (
+                      <div
+                        key={al.id}
+                        style={{
+                          background: isErr ? '#FEF2F2' : isWarn ? '#FFFBEB' : C.surfaceSoft,
+                          border: `1px solid ${isErr ? '#F5B5B5' : isWarn ? '#FDE68A' : C.sandStrong}`,
+                          borderRadius: 12,
+                          padding: '12px 14px',
+                          display: 'flex',
+                          justifyContent: 'space-between',
+                          alignItems: 'flex-start',
+                          gap: 12,
+                          flexWrap: 'wrap',
+                        }}
+                      >
+                        <div style={{ flex: 1, minWidth: 220 }}>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                            <span style={S.pill(isErr ? '#991B1B' : isWarn ? '#B45309' : C.black, '#FFFDF9', 'transparent')}>
+                              {isErr ? 'ERROR' : isWarn ? 'PERINGATAN' : 'INFO'} · {al.source}
+                            </span>
+                            <span style={{ fontSize: 11.5, color: C.muted }}>{al.createdWib || ''}</span>
+                          </div>
+                          <div style={{ fontSize: 13.5, fontWeight: 800, color: C.ink, marginTop: 6 }}>{al.title}</div>
+                          {al.detail && (
+                            <div style={{ fontSize: 12.5, color: C.muted, marginTop: 4, lineHeight: 1.45, wordBreak: 'break-word' }}>
+                              {al.detail}
+                            </div>
+                          )}
+                        </div>
+                        {!al.ephemeral && (
+                          <button
+                            style={{ ...S.btn('ghost'), padding: '6px 11px', fontSize: 12 }}
+                            disabled={busyKey === `alert-resolve-${al.id}`}
+                            onClick={() => handleAlertAction('resolve', al.id)}
+                          >
+                            ✓ Selesai
+                          </button>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+      )}
 
       {/* Toast Notification */}
       {toast && (

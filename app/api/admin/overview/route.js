@@ -27,6 +27,7 @@ export async function GET() {
       heartbeatRes,
       commandsRes,
       chatRes,
+      alertsRes,
     ] = await Promise.all([
       getFacebookTelemetry(),
       getBreakingNews24h(),
@@ -37,6 +38,7 @@ export async function GET() {
       sb.from('admin_heartbeat').select('*').eq('id', 'local_n8n').maybeSingle(),
       sb.from('admin_commands').select('*').order('created_at', { ascending: false }).limit(12),
       sb.from('admin_chat_messages').select('*').order('created_at', { ascending: false }).limit(30),
+      sb.from('admin_alerts').select('*').eq('resolved', false).order('created_at', { ascending: false }).limit(25),
     ]);
 
     const hb = heartbeatRes.data;
@@ -48,6 +50,49 @@ export async function GET() {
     const pendingApprovals = approvals.filter((a) => a.status === 'pending');
     const studioPacks = studioRes.data || [];
     const readyStudioPacks = studioPacks.filter((p) => p.status === 'ready');
+    const commands = commandsRes.data || [];
+
+    // Live synthesized health alerts + persisted DB alerts (so NOTHING fails silently!)
+    const liveAlerts = [];
+    if (fb.error) {
+      liveAlerts.push({
+        id: 'live-fb-error',
+        level: 'error',
+        source: 'Facebook Graph API',
+        title: 'Koneksi / Token Facebook Page bermasalah',
+        detail: String(fb.error),
+        created_at: new Date().toISOString(),
+        ephemeral: true,
+      });
+    }
+    const pendingCmds = commands.filter((c) => c.status === 'pending');
+    if (!laptopOnline && pendingCmds.length > 0) {
+      liveAlerts.push({
+        id: 'live-laptop-offline-queue',
+        level: 'warning',
+        source: 'Studio Laptop',
+        title: `${pendingCmds.length} perintah menunggu (Studio Laptop sedang offline)`,
+        detail: 'Perintah render/konsep akan langsung jalan otomatis begitu laptop dinyalakan.',
+        created_at: pendingCmds[0].created_at,
+        ephemeral: true,
+      });
+    }
+    const failedFirstComments = approvals.filter(
+      (a) => a.platform === 'fb_page' && a.status === 'executed' && a.first_comment_posted === false && a.scheduled_for && Date.parse(a.scheduled_for) < Date.now() - 20 * 60 * 1000
+    );
+    if (failedFirstComments.length > 0) {
+      liveAlerts.push({
+        id: 'live-first-comment-delay',
+        level: 'warning',
+        source: 'Auto First Comment',
+        title: `${failedFirstComments.length} post FB belum terkirim Komentar Pertamanya`,
+        detail: 'Pastikan FB_PAGE_ACCESS_TOKEN terbaru sudah dipasang di Vercel & ADMIN_CRON_SECRET sudah dipasang di GitHub Actions.',
+        created_at: new Date().toISOString(),
+        ephemeral: true,
+      });
+    }
+    const dbAlerts = (alertsRes.data || []).map((a) => ({ ...a, createdWib: formatWib(a.created_at) }));
+    const allAlerts = [...liveAlerts.map((a) => ({ ...a, createdWib: formatWib(a.created_at) })), ...dbAlerts];
 
     return NextResponse.json({
       nowWib: formatWib(Date.now()),
@@ -65,11 +110,13 @@ export async function GET() {
         pendingApprovals: pendingApprovals.length,
         readyStudioPacks: readyStudioPacks.length,
         breaking24h: newsRadar.breaking.length,
+        alertCount: allAlerts.length,
       },
       fb,
       approvals,
       studioPacks,
-      commands: commandsRes.data || [],
+      commands,
+      alerts: allAlerts,
       breakingNews: newsRadar.breaking,
       chatMessages: (chatRes.data || []).reverse(),
     });
