@@ -283,7 +283,8 @@ export default function ProjectList() {
     setVisitorCountry(detectVisitorCountry());
     const params = new URLSearchParams(window.location.search);
     const t = params.get('tab');
-    if (t === 'news' || t === 'faq' || t === 'projects') setActiveTab(t);
+    if (t === 'articles') setActiveTab('news');
+    else if (t === 'news' || t === 'faq' || t === 'projects') setActiveTab(t);
     if (params.get('alerts') === '1') setShowAlertFilters(true);
 
     const pq = params.get('q');
@@ -754,7 +755,7 @@ export default function ProjectList() {
           <div className="pill-tabs" role="tablist" aria-label="Main sections">
             {[
               ['projects', 'Jobs'],
-              ['news', 'News'],
+              ['news', 'Articles'],
               ['faq', 'FAQ'],
             ].map(([key, label]) => (
               <button

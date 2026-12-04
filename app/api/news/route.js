@@ -172,9 +172,9 @@ async function fetchEvaloraNewsPosts() {
       .map((r) => ({
         id: `evalora-${r.id}`,
         title: r.title,
-        url: r.source_url || 'https://evalorahub.vercel.app/?tab=news',
-        source: r.source_name || 'EvaloraHub',
-        tag: r.is_breaking ? 'Breaking' : (r.tag || 'AI Training'),
+        url: r.source_url || '',
+        source: r.source_name || 'EvaloraHub · Lora',
+        tag: r.tag || 'Remote Tips',
         summary: r.summary || '',
         image: r.image_url || null,
         publishedAt: r.published_at || null,
@@ -222,10 +222,27 @@ function isNearDuplicate(candidate, kept) {
   return false;
 }
 
-export async function GET() {
-  const [editorialPosts, ...results] = await Promise.all([
-    fetchEvaloraNewsPosts(),
-    ...FEEDS.map(async (feed) => {
+export async function GET(request) {
+  const includeRss = new URL(request.url).searchParams.get('rss') === '1';
+  const editorialPosts = await fetchEvaloraNewsPosts();
+
+  // Default website feed: 100% EvaloraHub's own original articles ONLY (no external RSS clutter!)
+  if (!includeRss) {
+    return NextResponse.json(
+      {
+        updatedAt: new Date().toISOString(),
+        articles: editorialPosts,
+      },
+      {
+        headers: {
+          'Cache-Control': 'public, s-maxage=60, stale-while-revalidate=300',
+        },
+      }
+    );
+  }
+
+  const results = await Promise.all(
+    FEEDS.map(async (feed) => {
       try {
         const res = await fetch(feed.url, {
           headers: { 'User-Agent': 'Mozilla/5.0 (compatible; EvaloraHub/1.0)' },
@@ -238,8 +255,8 @@ export async function GET() {
       } catch (err) {
         return { status: 'rejected', reason: err };
       }
-    }),
-  ]);
+    })
+  );
 
   const seen = new Set();
   const articles = [];
