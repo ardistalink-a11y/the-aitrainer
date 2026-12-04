@@ -12,6 +12,8 @@ const ALLOWED = new Set([
   'generate_fb_drafts',
   'generate_studio_pack',
   'generate_all',
+  'generate_concepts',
+  'render_concept',
 ]);
 
 export async function POST(request) {

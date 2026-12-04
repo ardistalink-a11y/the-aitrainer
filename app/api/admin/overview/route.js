@@ -47,6 +47,7 @@ export async function GET() {
     const laptopOnline = Boolean(lastSeenMs && Date.now() - lastSeenMs < 95 * 1000);
 
     const approvals = approvalsRes.data || [];
+    const conceptApprovals = approvals.filter((a) => ['concept_pending', 'concept_approved', 'rendering'].includes(a.status));
     const pendingApprovals = approvals.filter((a) => a.status === 'pending');
     const studioPacks = studioRes.data || [];
     const readyStudioPacks = studioPacks.filter((p) => p.status === 'ready');
@@ -63,6 +64,7 @@ export async function GET() {
         activeReferrals: (activeRefRes.data || []).length,
         fbScheduled: fb.scheduledCount || 0,
         fbRunwayDays: fb.runwayDays || 0,
+        conceptPending: conceptApprovals.filter((a) => a.status === 'concept_pending').length,
         pendingApprovals: pendingApprovals.length,
         readyStudioPacks: readyStudioPacks.length,
         breaking24h: newsRadar.breaking.length,

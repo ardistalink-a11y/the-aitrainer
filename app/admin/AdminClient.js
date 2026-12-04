@@ -259,9 +259,11 @@ export default function AdminClient() {
       const j = await res.json();
       if (!res.ok) throw new Error(j.error || 'Gagal');
       notify(
-        action === 'approve'
-          ? '✅ Konten di-Approve & langsung terjadwal di server Facebook!'
-          : '❌ Draft konten ditolak & dihapus dari antrean.'
+        action === 'approve_concept'
+          ? (j.movedToStudio ? '✅ Konsep disetujui & langsung masuk tab Studio!' : '✅ Konsep disetujui! Studio laptop sedang merender visual & audio untuk item ini saja.')
+          : action === 'approve'
+            ? '✅ Konten di-Approve & langsung terjadwal di server Facebook!'
+            : '❌ Konsep/draft ditolak & dihapus (hemat token render!).'
       );
       await fetchOverview(true);
     } catch (e) {
@@ -383,7 +385,9 @@ export default function AdminClient() {
     );
   }
 
+  const conceptApprovals = (data?.approvals || []).filter((a) => ['concept_pending', 'concept_approved', 'rendering'].includes(a.status));
   const pendingApprovals = (data?.approvals || []).filter((a) => a.status === 'pending');
+  const totalApprovalBadge = conceptApprovals.filter((a) => a.status === 'concept_pending').length + pendingApprovals.length;
   const studioPacks = data?.studioPacks || [];
   const readyStudioPacks = studioPacks.filter((p) => p.status === 'ready');
   const laptopOnline = Boolean(data?.laptop?.online);
@@ -557,7 +561,7 @@ export default function AdminClient() {
         <div style={{ display: 'flex', gap: 8, marginBottom: 16, overflowX: 'auto', paddingBottom: 4 }}>
           {[
             { id: 'copilot', label: '🤖 Co-Pilot' },
-            { id: 'approvals', label: `✅ Approval 1-per-1${pendingApprovals.length ? ` (${pendingApprovals.length})` : ''}` },
+            { id: 'approvals', label: `✅ Approval 2-Tahap${totalApprovalBadge ? ` (${totalApprovalBadge})` : ''}` },
             { id: 'studio', label: `🎬 Studio Multi-Platform${readyStudioPacks.length ? ` (${readyStudioPacks.length})` : ''}` },
             { id: 'radar', label: `💰 Radar Cuan (${data?.highPayJobs?.length || 0})` },
             { id: 'fb', label: `📊 FB & Jadwal (${data?.stats?.fbScheduled || 0})` },
@@ -617,21 +621,14 @@ export default function AdminClient() {
 
             {/* Quick Action Controls */}
             <div style={{ ...S.card, display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center', justifyContent: 'space-between' }}>
-              <div style={{ fontSize: 12, color: '#94a3b8', fontWeight: 600 }}>⚡ Aksi Cepat (Draft-Only, Aman):</div>
+              <div style={{ fontSize: 12, color: '#94a3b8', fontWeight: 600 }}>⚡ Aksi Cepat (Konsep Dulu — Hemat Token!):</div>
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
                 <button
                   style={S.btn('primary')}
-                  disabled={busyKey === 'generate_fb_drafts'}
-                  onClick={() => queueCommand('generate_fb_drafts', 'Draft FB 1-per-1 (Maks 4/Hari)')}
+                  disabled={busyKey === 'generate_concepts'}
+                  onClick={() => queueCommand('generate_concepts', 'Buat Konsep Tahap 1 (Belum Render)')}
                 >
-                  📝 Buat Draft FB (Maks 4/Hari)
-                </button>
-                <button
-                  style={S.btn('success')}
-                  disabled={busyKey === 'generate_studio_pack'}
-                  onClick={() => queueCommand('generate_studio_pack', 'Paket Studio Multi-Platform')}
-                >
-                  🎬 Generate Studio (TikTok · FB Pro · Reddit)
+                  💡 Ajukan Konsep Baru (Tahap 1)
                 </button>
                 <button
                   style={S.btn('ghost')}
@@ -749,17 +746,187 @@ export default function AdminClient() {
           </div>
         )}
 
-        {/* ==================== TAB 2: APPROVAL 1-PER-1 & BREAKING 24/7 ==================== */}
+        {/* ==================== TAB 2: APPROVAL 2-TAHAP (KONSEP DULU -> BARU RENDER FINAL) ==================== */}
         {tab === 'approvals' && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+            {/* TAHAP 1: KONSEP & STRATEGI (ZERO RENDER COST!) */}
             <div style={S.card}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10, marginBottom: 12 }}>
                 <div>
                   <h2 style={{ margin: 0, fontSize: 16, color: '#fff' }}>
-                    ✅ Approval Konten FB Page 1-per-1 ({pendingApprovals.length})
+                    💡 Tahap 1: Review Konsep & Alasan ({conceptApprovals.length})
                   </h2>
                   <div style={{ fontSize: 12, color: '#94a3b8', marginTop: 3 }}>
-                    Maks 4 post/hari · English · Link ke <code>evalorahub.vercel.app</code> · Tidak ada yang terpost sebelum kamu klik Approve.
+                    <b>Belum dirender!</b> Cek alur cerita, alasan strategi, dan pilihan karakter dulu. Hanya konsep yang kamu setujui yang akan dirender (hemat token & kuota TTS/Canva!).
+                  </div>
+                </div>
+                <button
+                  style={S.btn('primary')}
+                  disabled={busyKey === 'generate_concepts'}
+                  onClick={() => queueCommand('generate_concepts', 'Ajukan Konsep Tahap 1')}
+                >
+                  💡 Ajukan Konsep Baru
+                </button>
+              </div>
+
+              {conceptApprovals.length === 0 ? (
+                <div style={{ color: '#64748b', fontSize: 13, padding: '12px 0' }}>
+                  Belum ada konsep Tahap 1 menunggu review. Klik <b>💡 Ajukan Konsep Baru</b> untuk membuat konsep teks terlebih dahulu (0 biaya render).
+                </div>
+              ) : (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+                  {conceptApprovals.map((c) => {
+                    const outline = c.concept_outline || {};
+                    const storyArc = Array.isArray(outline.story_arc) ? outline.story_arc : [];
+                    const slides = Array.isArray(outline.slides) ? outline.slides : [];
+                    const isRendering = c.status === 'concept_approved' || c.status === 'rendering';
+                    const captionValue = captionDrafts[c.id] !== undefined ? captionDrafts[c.id] : (c.caption || '');
+                    const platLabel = {
+                      fb_page: '📘 FB PAGE · EN',
+                      tiktok: '🎵 TIKTOK 10K · ID',
+                      fb_personal: '👤 FB PERSONAL · ID',
+                      reddit: '🟠 REDDIT · EN',
+                      threads: '🧵 THREADS · EN',
+                    }[c.platform] || (c.platform || 'FB').toUpperCase();
+
+                    return (
+                      <div
+                        key={c.id}
+                        style={{
+                          background: '#0b0c12',
+                          border: isRendering ? '1px solid #f59e0b' : '1px solid #2b3248',
+                          borderRadius: 14,
+                          padding: 15,
+                          display: 'flex',
+                          flexDirection: 'column',
+                          gap: 11,
+                        }}
+                      >
+                        {/* Top Badges */}
+                        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
+                          <span style={S.pill('#1e1b4b', '#c4b5fd', '#6d28d9')}>TAHAP 1 · KONSEP</span>
+                          <span style={S.pill('#0c2744', '#38bdf8', '#0284c7')}>{platLabel}</span>
+                          <span style={S.pill('#181a24', '#e2e8f0', '#334155')}>{(c.media_format || 'FB_CARD').replace('_', ' ')}</span>
+                          {c.use_locked_persona ? (
+                            <span style={S.pill('#052e16', '#4ade80', '#16a34a')}>👩 Karakter Tetap EvaloraHub (Locked)</span>
+                          ) : (
+                            <span style={S.pill('#451a03', '#fbbf24', '#d97706')}>📸 Subjek Berita Asli / Teks Organik</span>
+                          )}
+                          {isRendering && <span style={S.pill('#422006', '#fde68a', '#f59e0b')}>⏳ Sedang Dirender...</span>}
+                        </div>
+
+                        <div style={{ fontWeight: 800, fontSize: 16.5, color: '#fff', lineHeight: 1.35 }}>
+                          {c.title}
+                        </div>
+
+                        {/* WHY / STRATEGY RATIONALE BOX */}
+                        {c.concept_rationale && (
+                          <div style={{ background: '#111827', border: '1px solid #1e3a5f', borderLeft: '4px solid #38bdf8', borderRadius: 10, padding: '10px 12px', fontSize: 13, color: '#e0f2fe', lineHeight: 1.5 }}>
+                            <div style={{ fontSize: 11, fontWeight: 800, color: '#38bdf8', marginBottom: 4, letterSpacing: 0.4 }}>
+                              🧠 ALASAN & STRATEGI KONSEP INI:
+                            </div>
+                            {c.concept_rationale}
+                          </div>
+                        )}
+
+                        {/* STORY ARC & VISUAL DIRECTION */}
+                        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: 10 }}>
+                          {storyArc.length > 0 && (
+                            <div style={{ background: '#11131d', border: '1px solid #1f2433', borderRadius: 10, padding: 11 }}>
+                              <div style={{ fontSize: 11, fontWeight: 800, color: '#34d399', marginBottom: 6 }}>
+                                📖 ALUR CERITA (MENGALIR):
+                              </div>
+                              <div style={{ display: 'flex', flexDirection: 'column', gap: 5, fontSize: 12.5, color: '#cbd5e1', lineHeight: 1.45 }}>
+                                {storyArc.map((step, idx) => (
+                                  <div key={idx}>• {step}</div>
+                                ))}
+                              </div>
+                            </div>
+                          )}
+
+                          {outline.visual_direction && (
+                            <div style={{ background: '#11131d', border: '1px solid #1f2433', borderRadius: 10, padding: 11 }}>
+                              <div style={{ fontSize: 11, fontWeight: 800, color: '#fbbf24', marginBottom: 6 }}>
+                                🎨 RENCANA VISUAL / CANVA:
+                              </div>
+                              <div style={{ fontSize: 12.5, color: '#cbd5e1', lineHeight: 1.48 }}>
+                                {outline.visual_direction}
+                              </div>
+                              {outline.voiceover_script && (
+                                <div style={{ marginTop: 8, paddingTop: 8, borderTop: '1px solid #1f2433', fontSize: 12, color: '#a5b4fc' }}>
+                                  <b>🎙️ Draft Voiceover:</b> &ldquo;{outline.voiceover_script}&rdquo;
+                                </div>
+                              )}
+                            </div>
+                          )}
+                        </div>
+
+                        {/* Carousel slides outline preview if applicable */}
+                        {slides.length > 0 && (
+                          <div style={{ background: '#11131d', border: '1px solid #1f2433', borderRadius: 10, padding: 11 }}>
+                            <div style={{ fontSize: 11, fontWeight: 800, color: '#d8b4fe', marginBottom: 6 }}>
+                              🖼️ RENCANA {slides.length} SLIDE CAROUSEL:
+                            </div>
+                            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: 8 }}>
+                              {slides.map((sl, idx) => (
+                                <div key={idx} style={{ background: '#0b0c12', border: '1px solid #23283b', borderRadius: 8, padding: 8, fontSize: 12 }}>
+                                  <div style={{ fontWeight: 800, color: '#38bdf8', marginBottom: 3 }}>Slide {sl.slide || idx + 1}: {sl.title}</div>
+                                  <div style={{ color: '#cbd5e1', lineHeight: 1.4 }}>{sl.body}</div>
+                                </div>
+                              ))}
+                            </div>
+                          </div>
+                        )}
+
+                        {/* Editable Caption Draft */}
+                        <div>
+                          <div style={{ fontSize: 11, fontWeight: 700, color: '#94a3b8', marginBottom: 4 }}>
+                            DRAFT CAPTION / TEKS (Bisa langsung diedit sebelum Setujui Konsep):
+                          </div>
+                          <textarea
+                            rows={4}
+                            value={captionValue}
+                            onChange={(e) => setCaptionDrafts((m) => ({ ...m, [c.id]: e.target.value }))}
+                            style={{ ...S.input, fontFamily: 'inherit', fontSize: 13, lineHeight: 1.5, resize: 'vertical' }}
+                          />
+                        </div>
+
+                        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                          <button
+                            style={{ ...S.btn('success'), flex: 1 }}
+                            disabled={isRendering || busyKey === `${c.id}-approve_concept`}
+                            onClick={() => decideApproval(c.id, 'approve_concept')}
+                          >
+                            {isRendering
+                              ? '⏳ Sedang Dirender di Laptop...'
+                              : c.media_format === 'TEXT_ONLY'
+                                ? '✅ Setujui Konsep → Kirim ke Studio'
+                                : '✅ Setujui Konsep → Eksekusi Render Visual/Audio'}
+                          </button>
+                          <button
+                            style={S.btn('danger')}
+                            disabled={busyKey === `${c.id}-reject`}
+                            onClick={() => decideApproval(c.id, 'reject')}
+                          >
+                            ❌ Tolak (Hemat Token)
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+
+            {/* TAHAP 2: VISUAL FINAL SIAP APPROVE & JADWALKAN */}
+            <div style={S.card}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10, marginBottom: 12 }}>
+                <div>
+                  <h2 style={{ margin: 0, fontSize: 16, color: '#fff' }}>
+                    🎨 Tahap 2: Visual Final Siap Jadwal ({pendingApprovals.length})
+                  </h2>
+                  <div style={{ fontSize: 12, color: '#94a3b8', marginTop: 3 }}>
+                    Maks 4 post/hari · English · Link ke <code>evalorahub.vercel.app</code> · Tidak ada yang terpost sebelum kamu klik Approve di bawah.
                   </div>
                 </div>
                 <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>

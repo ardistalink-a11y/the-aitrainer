@@ -45,7 +45,7 @@ export async function POST(request) {
 
   try {
     const { id, action, caption, scheduled_for } = await request.json();
-    if (!id || !['approve', 'reject', 'update'].includes(action)) {
+    if (!id || !['approve', 'approve_concept', 'reject', 'update'].includes(action)) {
       return NextResponse.json({ error: 'Invalid id or action' }, { status: 400 });
     }
 
@@ -74,6 +74,45 @@ export async function POST(request) {
         .update({ status: 'rejected', decided_at: new Date().toISOString() })
         .eq('id', id);
       return NextResponse.json({ ok: true, id, status: 'rejected' });
+    }
+
+    // STAGE 1 -> STAGE 2: Approve concept so ONLY approved concepts spend render/TTS tokens!
+    if (action === 'approve_concept') {
+      const finalCaption = typeof caption === 'string' && caption.trim() ? caption.trim() : (item.caption || '');
+      const isTextOnly = item.media_format === 'TEXT_ONLY' || ['fb_personal', 'reddit', 'threads'].includes(item.platform);
+
+      if (isTextOnly) {
+        await sb.from('admin_studio_packs').insert({
+          platform: item.platform || 'fb_personal',
+          pillar_type: item.pillar_type || 'AI_NEWS',
+          media_format: 'TEXT_ONLY',
+          language: item.language || 'id',
+          title: item.title,
+          caption: finalCaption,
+          extra_text: item.extra_text || '',
+          media_urls: [],
+          meta: { from_concept_id: item.id, story_arc: item.concept_outline?.story_arc || [] },
+          status: 'ready',
+        });
+        await sb
+          .from('admin_approvals')
+          .update({ status: 'executed', caption: finalCaption, decided_at: new Date().toISOString() })
+          .eq('id', id);
+        return NextResponse.json({ ok: true, id, status: 'executed', movedToStudio: true });
+      }
+
+      await sb
+        .from('admin_approvals')
+        .update({ status: 'concept_approved', caption: finalCaption })
+        .eq('id', id);
+
+      await sb.from('admin_commands').insert({
+        command: 'render_concept',
+        payload: { approval_id: item.id, platform: item.platform, media_format: item.media_format },
+        status: 'pending',
+      });
+
+      return NextResponse.json({ ok: true, id, status: 'concept_approved', queuedRender: true });
     }
 
     // action === 'approve' -> Per-item direct scheduling to Facebook Page from Cloud!
