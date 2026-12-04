@@ -97,6 +97,7 @@ export default function AdminClient() {
 
   // Per-content approval caption edits & filters
   const [captionDrafts, setCaptionDrafts] = useState({});
+  const [conceptPlatformTab, setConceptPlatformTab] = useState('fb_page');
   const [approvalFilter, setApprovalFilter] = useState('ALL');
   const [studioFilter, setStudioFilter] = useState('ALL');
 
@@ -749,171 +750,212 @@ export default function AdminClient() {
         {/* ==================== TAB 2: APPROVAL 2-TAHAP (KONSEP DULU -> BARU RENDER FINAL) ==================== */}
         {tab === 'approvals' && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-            {/* TAHAP 1: KONSEP & STRATEGI (ZERO RENDER COST!) */}
+            {/* TAHAP 1: KONSEP & STRATEGI (DIPISAH PER PLATFORM · 100% BAHASA INDONESIA · ZERO RENDER COST!) */}
             <div style={S.card}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10, marginBottom: 12 }}>
                 <div>
                   <h2 style={{ margin: 0, fontSize: 16, color: '#fff' }}>
-                    💡 Tahap 1: Review Konsep & Alasan ({conceptApprovals.length})
+                    💡 Tahap 1: Pengajuan Konsep & Alasan ({conceptApprovals.length})
                   </h2>
                   <div style={{ fontSize: 12, color: '#94a3b8', marginTop: 3 }}>
-                    <b>Belum dirender!</b> Cek alur cerita, alasan strategi, dan pilihan karakter dulu. Hanya konsep yang kamu setujui yang akan dirender (hemat token & kuota TTS/Canva!).
+                    <b>100% Bahasa Indonesia & belum dirender!</b> Dipisah per platform biar gampang dicek. Hanya konsep yang kamu setujui yang lanjut dirender (hemat token Canva/TTS).
                   </div>
                 </div>
                 <button
                   style={S.btn('primary')}
                   disabled={busyKey === 'generate_concepts'}
-                  onClick={() => queueCommand('generate_concepts', 'Ajukan Konsep Tahap 1')}
+                  onClick={() => queueCommand('generate_concepts', 'Ajukan Konsep Ringan Baru (Lora)')}
                 >
                   💡 Ajukan Konsep Baru
                 </button>
               </div>
 
-              {conceptApprovals.length === 0 ? (
+              {/* Separate Sub-Tabs per Platform for Stage 1! */}
+              <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 14, paddingBottom: 10, borderBottom: '1px solid #1f2230' }}>
+                {[
+                  { id: 'fb_page', label: '📘 FB Page' },
+                  { id: 'tiktok', label: '🎵 TikTok 10k' },
+                  { id: 'fb_personal', label: '👤 FB Personal' },
+                  { id: 'reddit', label: '🟠 Reddit' },
+                  { id: 'threads', label: '🧵 Threads' },
+                ].map((pt) => {
+                  const cnt = conceptApprovals.filter((x) => (x.platform || 'fb_page') === pt.id).length;
+                  const active = conceptPlatformTab === pt.id;
+                  return (
+                    <button
+                      key={pt.id}
+                      onClick={() => setConceptPlatformTab(pt.id)}
+                      style={{
+                        padding: '7px 13px',
+                        borderRadius: 10,
+                        fontSize: 12.5,
+                        fontWeight: 700,
+                        cursor: 'pointer',
+                        border: active ? '1px solid #38bdf8' : '1px solid #262b3d',
+                        background: active ? '#0c2744' : '#0b0c12',
+                        color: active ? '#38bdf8' : '#94a3b8',
+                      }}
+                    >
+                      {pt.label} ({cnt})
+                    </button>
+                  );
+                })}
+              </div>
+
+              {conceptApprovals.filter((x) => (x.platform || 'fb_page') === conceptPlatformTab).length === 0 ? (
                 <div style={{ color: '#64748b', fontSize: 13, padding: '12px 0' }}>
-                  Belum ada konsep Tahap 1 menunggu review. Klik <b>💡 Ajukan Konsep Baru</b> untuk membuat konsep teks terlebih dahulu (0 biaya render).
+                  Belum ada konsep Tahap 1 untuk tab platform ini. Pilih tab platform lain di atas atau klik <b>💡 Ajukan Konsep Baru</b>.
                 </div>
               ) : (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-                  {conceptApprovals.map((c) => {
-                    const outline = c.concept_outline || {};
-                    const storyArc = Array.isArray(outline.story_arc) ? outline.story_arc : [];
-                    const slides = Array.isArray(outline.slides) ? outline.slides : [];
-                    const isRendering = c.status === 'concept_approved' || c.status === 'rendering';
-                    const captionValue = captionDrafts[c.id] !== undefined ? captionDrafts[c.id] : (c.caption || '');
-                    const platLabel = {
-                      fb_page: '📘 FB PAGE · EN',
-                      tiktok: '🎵 TIKTOK 10K · ID',
-                      fb_personal: '👤 FB PERSONAL · ID',
-                      reddit: '🟠 REDDIT · EN',
-                      threads: '🧵 THREADS · EN',
-                    }[c.platform] || (c.platform || 'FB').toUpperCase();
+                  {conceptApprovals
+                    .filter((x) => (x.platform || 'fb_page') === conceptPlatformTab)
+                    .map((c) => {
+                      const outline = c.concept_outline || {};
+                      const storyArc = Array.isArray(outline.story_arc) ? outline.story_arc : [];
+                      const slides = Array.isArray(outline.slides) ? outline.slides : [];
+                      const isRendering = c.status === 'concept_approved' || c.status === 'rendering';
+                      const captionValue = captionDrafts[c.id] !== undefined ? captionDrafts[c.id] : (c.caption || '');
+                      const langTarget = (c.language || 'en') === 'id' ? 'Output: Bahasa Indonesia' : 'Output Akhir: English Santai';
 
-                    return (
-                      <div
-                        key={c.id}
-                        style={{
-                          background: '#0b0c12',
-                          border: isRendering ? '1px solid #f59e0b' : '1px solid #2b3248',
-                          borderRadius: 14,
-                          padding: 15,
-                          display: 'flex',
-                          flexDirection: 'column',
-                          gap: 11,
-                        }}
-                      >
-                        {/* Top Badges */}
-                        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
-                          <span style={S.pill('#1e1b4b', '#c4b5fd', '#6d28d9')}>TAHAP 1 · KONSEP</span>
-                          <span style={S.pill('#0c2744', '#38bdf8', '#0284c7')}>{platLabel}</span>
-                          <span style={S.pill('#181a24', '#e2e8f0', '#334155')}>{(c.media_format || 'FB_CARD').replace('_', ' ')}</span>
-                          {c.use_locked_persona ? (
-                            <span style={S.pill('#052e16', '#4ade80', '#16a34a')}>👩 Karakter Tetap EvaloraHub (Locked)</span>
-                          ) : (
-                            <span style={S.pill('#451a03', '#fbbf24', '#d97706')}>📸 Subjek Berita Asli / Teks Organik</span>
-                          )}
-                          {isRendering && <span style={S.pill('#422006', '#fde68a', '#f59e0b')}>⏳ Sedang Dirender...</span>}
-                        </div>
-
-                        <div style={{ fontWeight: 800, fontSize: 16.5, color: '#fff', lineHeight: 1.35 }}>
-                          {c.title}
-                        </div>
-
-                        {/* WHY / STRATEGY RATIONALE BOX */}
-                        {c.concept_rationale && (
-                          <div style={{ background: '#111827', border: '1px solid #1e3a5f', borderLeft: '4px solid #38bdf8', borderRadius: 10, padding: '10px 12px', fontSize: 13, color: '#e0f2fe', lineHeight: 1.5 }}>
-                            <div style={{ fontSize: 11, fontWeight: 800, color: '#38bdf8', marginBottom: 4, letterSpacing: 0.4 }}>
-                              🧠 ALASAN & STRATEGI KONSEP INI:
-                            </div>
-                            {c.concept_rationale}
+                      return (
+                        <div
+                          key={c.id}
+                          style={{
+                            background: '#0b0c12',
+                            border: isRendering ? '1px solid #f59e0b' : '1px solid #2b3248',
+                            borderRadius: 14,
+                            padding: 15,
+                            display: 'flex',
+                            flexDirection: 'column',
+                            gap: 11,
+                          }}
+                        >
+                          {/* Top Badges */}
+                          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
+                            <span style={S.pill('#1e1b4b', '#c4b5fd', '#6d28d9')}>TAHAP 1 · KONSEP</span>
+                            {outline.category_label_id && (
+                              <span style={S.pill('#0c2744', '#38bdf8', '#0284c7')}>{outline.category_label_id}</span>
+                            )}
+                            <span style={S.pill('#181a24', '#e2e8f0', '#334155')}>{(c.media_format || 'FB_CARD').replace('_', ' ')}</span>
+                            <span style={S.pill('#172554', '#93c5fd', '#1d4ed8')}>{langTarget}</span>
+                            {c.use_locked_persona ? (
+                              <span style={S.pill('#052e16', '#4ade80', '#16a34a')}>👩 Karakter: Lora (Locked)</span>
+                            ) : (
+                              <span style={S.pill('#451a03', '#fbbf24', '#d97706')}>📸 Subjek Asli / Teks Organik</span>
+                            )}
+                            {isRendering && <span style={S.pill('#422006', '#fde68a', '#f59e0b')}>⏳ Sedang Dirender...</span>}
                           </div>
-                        )}
 
-                        {/* STORY ARC & VISUAL DIRECTION */}
-                        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: 10 }}>
-                          {storyArc.length > 0 && (
-                            <div style={{ background: '#11131d', border: '1px solid #1f2433', borderRadius: 10, padding: 11 }}>
-                              <div style={{ fontSize: 11, fontWeight: 800, color: '#34d399', marginBottom: 6 }}>
-                                📖 ALUR CERITA (MENGALIR):
+                          <div style={{ fontWeight: 800, fontSize: 16.5, color: '#fff', lineHeight: 1.35 }}>
+                            {c.title}
+                          </div>
+
+                          {/* WHY / STRATEGY RATIONALE BOX (100% Indonesian) */}
+                          {c.concept_rationale && (
+                            <div style={{ background: '#111827', border: '1px solid #1e3a5f', borderLeft: '4px solid #38bdf8', borderRadius: 10, padding: '10px 12px', fontSize: 13, color: '#e0f2fe', lineHeight: 1.55 }}>
+                              <div style={{ fontSize: 11, fontWeight: 800, color: '#38bdf8', marginBottom: 4, letterSpacing: 0.4 }}>
+                                🧠 KENAPA DIBUAT SEPERTI INI (ALASAN & STRATEGI):
                               </div>
-                              <div style={{ display: 'flex', flexDirection: 'column', gap: 5, fontSize: 12.5, color: '#cbd5e1', lineHeight: 1.45 }}>
-                                {storyArc.map((step, idx) => (
-                                  <div key={idx}>• {step}</div>
+                              {c.concept_rationale}
+                            </div>
+                          )}
+
+                          {/* Indonesian Content Summary (so even EN platforms read cleanly in ID!) */}
+                          {outline.ringkasan_isi_id && (
+                            <div style={{ background: '#0f172a', border: '1px solid #1e293b', borderRadius: 10, padding: '10px 12px', fontSize: 13, color: '#e2e8f0', lineHeight: 1.55 }}>
+                              <div style={{ fontSize: 11, fontWeight: 800, color: '#34d399', marginBottom: 4 }}>
+                                💬 RINGKASAN OBROLAN KONTEN (BAHASA INDONESIA):
+                              </div>
+                              {outline.ringkasan_isi_id}
+                            </div>
+                          )}
+
+                          {/* STORY ARC & VISUAL DIRECTION */}
+                          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: 10 }}>
+                            {storyArc.length > 0 && (
+                              <div style={{ background: '#11131d', border: '1px solid #1f2433', borderRadius: 10, padding: 11 }}>
+                                <div style={{ fontSize: 11, fontWeight: 800, color: '#34d399', marginBottom: 6 }}>
+                                  📖 ALUR OBROLAN (MENGALIR):
+                                </div>
+                                <div style={{ display: 'flex', flexDirection: 'column', gap: 5, fontSize: 12.5, color: '#cbd5e1', lineHeight: 1.48 }}>
+                                  {storyArc.map((step, idx) => (
+                                    <div key={idx}>• {step}</div>
+                                  ))}
+                                </div>
+                              </div>
+                            )}
+
+                            {outline.visual_direction && (
+                              <div style={{ background: '#11131d', border: '1px solid #1f2433', borderRadius: 10, padding: 11 }}>
+                                <div style={{ fontSize: 11, fontWeight: 800, color: '#fbbf24', marginBottom: 6 }}>
+                                  🎨 RENCANA VISUAL / CANVA ({c.use_locked_persona ? 'LORA' : 'SUBJEK ASLI'}):
+                                </div>
+                                <div style={{ fontSize: 12.5, color: '#cbd5e1', lineHeight: 1.48 }}>
+                                  {outline.visual_direction}
+                                </div>
+                                {outline.voiceover_script && (
+                                  <div style={{ marginTop: 8, paddingTop: 8, borderTop: '1px solid #1f2433', fontSize: 12, color: '#a5b4fc' }}>
+                                    <b>🎙️ Draft Voiceover Lora:</b> &ldquo;{outline.voiceover_script}&rdquo;
+                                  </div>
+                                )}
+                              </div>
+                            )}
+                          </div>
+
+                          {/* Carousel slides outline preview if applicable */}
+                          {slides.length > 0 && (
+                            <div style={{ background: '#11131d', border: '1px solid #1f2433', borderRadius: 10, padding: 11 }}>
+                              <div style={{ fontSize: 11, fontWeight: 800, color: '#d8b4fe', marginBottom: 6 }}>
+                                🖼️ RENCANA {slides.length} SLIDE CAROUSEL:
+                              </div>
+                              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: 8 }}>
+                                {slides.map((sl, idx) => (
+                                  <div key={idx} style={{ background: '#0b0c12', border: '1px solid #23283b', borderRadius: 8, padding: 8, fontSize: 12 }}>
+                                    <div style={{ fontWeight: 800, color: '#38bdf8', marginBottom: 3 }}>Slide {sl.slide || idx + 1}: {sl.title}</div>
+                                    <div style={{ color: '#cbd5e1', lineHeight: 1.4 }}>{sl.body}</div>
+                                  </div>
                                 ))}
                               </div>
                             </div>
                           )}
 
-                          {outline.visual_direction && (
-                            <div style={{ background: '#11131d', border: '1px solid #1f2433', borderRadius: 10, padding: 11 }}>
-                              <div style={{ fontSize: 11, fontWeight: 800, color: '#fbbf24', marginBottom: 6 }}>
-                                🎨 RENCANA VISUAL / CANVA:
-                              </div>
-                              <div style={{ fontSize: 12.5, color: '#cbd5e1', lineHeight: 1.48 }}>
-                                {outline.visual_direction}
-                              </div>
-                              {outline.voiceover_script && (
-                                <div style={{ marginTop: 8, paddingTop: 8, borderTop: '1px solid #1f2433', fontSize: 12, color: '#a5b4fc' }}>
-                                  <b>🎙️ Draft Voiceover:</b> &ldquo;{outline.voiceover_script}&rdquo;
-                                </div>
-                              )}
+                          {/* Editable Final Caption Draft */}
+                          <div>
+                            <div style={{ fontSize: 11, fontWeight: 700, color: '#94a3b8', marginBottom: 4 }}>
+                              DRAFT CAPTION / TEKS AKHIR ({(c.language || 'en') === 'id' ? 'Bahasa Indonesia Santai' : 'Conversational English'} — bisa langsung diedit):
                             </div>
-                          )}
-                        </div>
-
-                        {/* Carousel slides outline preview if applicable */}
-                        {slides.length > 0 && (
-                          <div style={{ background: '#11131d', border: '1px solid #1f2433', borderRadius: 10, padding: 11 }}>
-                            <div style={{ fontSize: 11, fontWeight: 800, color: '#d8b4fe', marginBottom: 6 }}>
-                              🖼️ RENCANA {slides.length} SLIDE CAROUSEL:
-                            </div>
-                            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: 8 }}>
-                              {slides.map((sl, idx) => (
-                                <div key={idx} style={{ background: '#0b0c12', border: '1px solid #23283b', borderRadius: 8, padding: 8, fontSize: 12 }}>
-                                  <div style={{ fontWeight: 800, color: '#38bdf8', marginBottom: 3 }}>Slide {sl.slide || idx + 1}: {sl.title}</div>
-                                  <div style={{ color: '#cbd5e1', lineHeight: 1.4 }}>{sl.body}</div>
-                                </div>
-                              ))}
-                            </div>
+                            <textarea
+                              rows={4}
+                              value={captionValue}
+                              onChange={(e) => setCaptionDrafts((m) => ({ ...m, [c.id]: e.target.value }))}
+                              style={{ ...S.input, fontFamily: 'inherit', fontSize: 13, lineHeight: 1.5, resize: 'vertical' }}
+                            />
                           </div>
-                        )}
 
-                        {/* Editable Caption Draft */}
-                        <div>
-                          <div style={{ fontSize: 11, fontWeight: 700, color: '#94a3b8', marginBottom: 4 }}>
-                            DRAFT CAPTION / TEKS (Bisa langsung diedit sebelum Setujui Konsep):
+                          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                            <button
+                              style={{ ...S.btn('success'), flex: 1 }}
+                              disabled={isRendering || busyKey === `${c.id}-approve_concept`}
+                              onClick={() => decideApproval(c.id, 'approve_concept')}
+                            >
+                              {isRendering
+                                ? '⏳ Sedang Dirender di Laptop...'
+                                : c.media_format === 'TEXT_ONLY'
+                                  ? '✅ Setujui Konsep → Kirim ke Studio'
+                                  : '✅ Setujui Konsep → Eksekusi Render Visual/Audio'}
+                            </button>
+                            <button
+                              style={S.btn('danger')}
+                              disabled={busyKey === `${c.id}-reject`}
+                              onClick={() => decideApproval(c.id, 'reject')}
+                            >
+                              ❌ Tolak (Hemat Token)
+                            </button>
                           </div>
-                          <textarea
-                            rows={4}
-                            value={captionValue}
-                            onChange={(e) => setCaptionDrafts((m) => ({ ...m, [c.id]: e.target.value }))}
-                            style={{ ...S.input, fontFamily: 'inherit', fontSize: 13, lineHeight: 1.5, resize: 'vertical' }}
-                          />
                         </div>
-
-                        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-                          <button
-                            style={{ ...S.btn('success'), flex: 1 }}
-                            disabled={isRendering || busyKey === `${c.id}-approve_concept`}
-                            onClick={() => decideApproval(c.id, 'approve_concept')}
-                          >
-                            {isRendering
-                              ? '⏳ Sedang Dirender di Laptop...'
-                              : c.media_format === 'TEXT_ONLY'
-                                ? '✅ Setujui Konsep → Kirim ke Studio'
-                                : '✅ Setujui Konsep → Eksekusi Render Visual/Audio'}
-                          </button>
-                          <button
-                            style={S.btn('danger')}
-                            disabled={busyKey === `${c.id}-reject`}
-                            onClick={() => decideApproval(c.id, 'reject')}
-                          >
-                            ❌ Tolak (Hemat Token)
-                          </button>
-                        </div>
-                      </div>
-                    );
-                  })}
+                      );
+                    })}
                 </div>
               )}
             </div>
