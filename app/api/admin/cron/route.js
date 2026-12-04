@@ -7,6 +7,7 @@ import {
   getFacebookTelemetry,
   getHighPayUnreferredJobs,
   getSupabaseAdmin,
+  processPendingFirstComments,
   sendEmailAlert,
 } from '../../../../lib/adminServer';
 
@@ -29,6 +30,8 @@ export async function GET(request) {
   try {
     const force = new URL(request.url).searchParams.get('force') === '1';
     const sb = getSupabaseAdmin();
+    // Always post any due Facebook First Comments first (24/7 Cloud automation!)
+    const firstCommentRun = await processPendingFirstComments().catch((e) => ({ posted: 0, error: e.message }));
     const [fb, highPay, newsRadar, hbRes, pendingRes] = await Promise.all([
       getFacebookTelemetry(),
       getHighPayUnreferredJobs(8),

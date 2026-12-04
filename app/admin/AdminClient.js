@@ -884,7 +884,7 @@ export default function AdminClient() {
                             <div style={{ fontSize: 12, color: C.muted, background: '#FFFFFF', border: `1px solid ${C.sand}`, borderRadius: 10, padding: '8px 11px' }}>
                               {isWebArticle
                                 ? '🌐 Klik Approve untuk langsung menerbitkan artikel ini ke tab Articles di evalorahub.vercel.app.'
-                                : `🔗 Link diarahkan ke ${ap.target_url || 'https://evalorahub.vercel.app'} (siap dipindah ke First Comment setelah izin Meta beres).`}
+                                : `💬 Auto First Comment AKTIF: Caption utama bebas URL — link ${ap.target_url || 'https://evalorahub.vercel.app'} otomatis ditempel di Komentar Pertama begitu post tayang!`}
                             </div>
                             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
                               <button

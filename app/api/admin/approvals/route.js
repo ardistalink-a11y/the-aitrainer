@@ -159,17 +159,30 @@ export async function POST(request) {
     }
 
     if (item.image_url) {
+      // Auto First Comment is ACTIVE -> keep main FB caption 100% URL-free for max organic reach!
+      const urlFreeCaption = finalCaption
+        .replace(/^\s*(?:👉|🔗)?\s*[^\n]*https?:\/\/\S+[^\n]*$/gim, '')
+        .replace(/https?:\/\/\S+/gi, '')
+        .replace(/\n{3,}/g, '\n\n')
+        .trim();
+
       const fbRes = await scheduleSingleFbPhoto({
         imageUrl: item.image_url,
-        caption: finalCaption,
+        caption: urlFreeCaption || finalCaption,
         scheduledForIso: finalSched,
       });
+
+      const firstCommentText =
+        (item.first_comment || '').trim() ||
+        `Full details & verified openings on EvaloraHub: ${item.target_url || 'https://evalorahub.vercel.app'}`;
 
       await sb
         .from('admin_approvals')
         .update({
           status: 'executed',
-          caption: finalCaption,
+          caption: urlFreeCaption || finalCaption,
+          first_comment: firstCommentText,
+          first_comment_posted: false,
           scheduled_for: new Date(fbRes.scheduledUnix * 1000).toISOString(),
           fb_post_id: fbRes.fbPostId,
           decided_at: new Date().toISOString(),
@@ -181,6 +194,7 @@ export async function POST(request) {
         id,
         status: 'executed',
         fbPostId: fbRes.fbPostId,
+        autoFirstCommentQueued: true,
       });
     }
 
