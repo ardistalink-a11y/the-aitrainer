@@ -902,7 +902,7 @@ export default function AdminClient() {
                   { id: 'reddit', label: '🟠 Reddit' },
                   { id: 'threads', label: '🧵 Threads' },
                 ].map((pt) => {
-                  const cnt = conceptApprovals.filter((x) => (x.platform || 'fb_page') === pt.id).length;
+                  const cnt = conceptApprovals.filter((x) => (x.platform || 'fb_page').toLowerCase() === pt.id).length;
                   const active = conceptPlatformTab === pt.id;
                   return (
                     <button
@@ -925,14 +925,14 @@ export default function AdminClient() {
                 })}
               </div>
 
-              {conceptApprovals.filter((x) => (x.platform || 'fb_page') === conceptPlatformTab).length === 0 ? (
+              {conceptApprovals.filter((x) => (x.platform || 'fb_page').toLowerCase() === conceptPlatformTab).length === 0 ? (
                 <div style={{ ...S.softCard, textAlign: 'center', padding: '28px 16px', color: C.muted, fontSize: 13.5 }}>
                   Belum ada konsep untuk platform ini. Pilih tab platform lain di atas atau klik <b>💡 Ajukan Konsep Baru</b>.
                 </div>
               ) : (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
                   {conceptApprovals
-                    .filter((x) => (x.platform || 'fb_page') === conceptPlatformTab)
+                    .filter((x) => (x.platform || 'fb_page').toLowerCase() === conceptPlatformTab)
                     .map((c) => {
                       const outline = c.concept_outline || {};
                       const storyArc = Array.isArray(outline.story_arc) ? outline.story_arc : [];
