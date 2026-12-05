@@ -139,6 +139,7 @@ export default function AdminClient() {
 
   const [busyKey, setBusyKey] = useState('');
   const [captionDrafts, setCaptionDrafts] = useState({});
+  const [firstCommentDrafts, setFirstCommentDrafts] = useState({});
   const [rejectOpenId, setRejectOpenId] = useState('');
   const [rejectNote, setRejectNote] = useState('');
   const [conceptPlatformTab, setConceptPlatformTab] = useState('fb_page');
@@ -401,6 +402,7 @@ export default function AdminClient() {
     setBusyKey(`${id}-${action}`);
     try {
       const editedCaption = captionDrafts[id];
+      const editedFirstComment = firstCommentDrafts[id];
       const res = await fetch('/api/admin/approvals', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -409,6 +411,7 @@ export default function AdminClient() {
           action,
           ...extra,
           ...(typeof editedCaption === 'string' ? { caption: editedCaption } : {}),
+          ...(typeof editedFirstComment === 'string' ? { first_comment: editedFirstComment } : {}),
         }),
       });
       const j = await res.json();
@@ -1227,11 +1230,36 @@ export default function AdminClient() {
                               onChange={(e) => setCaptionDrafts((m) => ({ ...m, [ap.id]: e.target.value }))}
                               style={{ ...S.input, fontSize: 13.5, lineHeight: 1.55, resize: 'vertical' }}
                             />
-                            <div style={{ fontSize: 12, color: C.muted, background: '#FFFFFF', border: `1px solid ${C.sand}`, borderRadius: 10, padding: '8px 11px' }}>
-                              {isWebArticle
-                                ? '🌐 Klik Approve untuk langsung menerbitkan artikel ini ke tab Articles di evalorahub.vercel.app.'
-                                : `💬 Auto First Comment AKTIF: Caption utama bebas URL — link ${ap.target_url || 'https://evalorahub.vercel.app'} otomatis ditempel di Komentar Pertama begitu post tayang!`}
-                            </div>
+                            {isWebArticle ? (
+                              <div style={{ fontSize: 12, color: C.muted, background: '#FFFFFF', border: `1px solid ${C.sand}`, borderRadius: 10, padding: '8px 11px' }}>
+                                🌐 Klik Approve untuk langsung menerbitkan artikel ini ke tab Articles di evalorahub.vercel.app.
+                              </div>
+                            ) : (
+                              <div style={{ background: '#FFFFFF', border: `1px solid ${C.sand}`, borderRadius: 10, padding: '10px 12px', display: 'flex', flexDirection: 'column', gap: 6 }}>
+                                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                                  <span style={{ fontSize: 11.5, fontWeight: 800, color: (firstCommentDrafts[ap.id] !== undefined ? firstCommentDrafts[ap.id] : (ap.first_comment || '')).trim() ? C.forestDark : C.muted }}>
+                                    {(firstCommentDrafts[ap.id] !== undefined ? firstCommentDrafts[ap.id] : (ap.first_comment || '')).trim()
+                                      ? '💰 Auto First Comment AKTIF (Link Referral Langsung)'
+                                      : 'ℹ️ Tanpa First Comment (Bukan Post Referral)'}
+                                  </span>
+                                  {(firstCommentDrafts[ap.id] !== undefined ? firstCommentDrafts[ap.id] : (ap.first_comment || '')).trim() && (
+                                    <button
+                                      type="button"
+                                      onClick={() => setFirstCommentDrafts((m) => ({ ...m, [ap.id]: '' }))}
+                                      style={{ fontSize: 11, fontWeight: 700, color: C.terracotta, background: 'transparent', border: 'none', cursor: 'pointer', padding: 0 }}
+                                    >
+                                      ✕ Kosongkan
+                                    </button>
+                                  )}
+                                </div>
+                                <input
+                                  value={firstCommentDrafts[ap.id] !== undefined ? firstCommentDrafts[ap.id] : (ap.first_comment || '')}
+                                  onChange={(e) => setFirstCommentDrafts((m) => ({ ...m, [ap.id]: e.target.value }))}
+                                  placeholder="Kosongkan jika bukan post referral — atau tempel teks + link referral langsung..."
+                                  style={{ ...S.input, fontSize: 12.5, padding: '7px 10px' }}
+                                />
+                              </div>
+                            )}
                             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
                               <button
                                 style={{ ...S.btn('primary'), flex: 1 }}

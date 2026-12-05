@@ -44,7 +44,7 @@ export async function POST(request) {
   }
 
   try {
-    const { id, action, caption, scheduled_for, style, reject_target, reject_reason } = await request.json();
+    const { id, action, caption, first_comment, scheduled_for, style, reject_target, reject_reason } = await request.json();
     if (!id || !['approve', 'approve_concept', 'rerender_style', 'reject', 'update'].includes(action)) {
       return NextResponse.json({ error: 'Invalid id or action' }, { status: 400 });
     }
@@ -226,9 +226,11 @@ export async function POST(request) {
         scheduledForIso: finalSched,
       });
 
-      const firstCommentText =
-        (item.first_comment || '').trim() ||
-        `Full details & verified openings on EvaloraHub: ${item.target_url || 'https://evalorahub.vercel.app'}`;
+      // Opsi B: Auto First Comment ONLY when a referral first_comment is present! Empty = no comment posted.
+      const firstCommentText = (
+        typeof first_comment === 'string' ? first_comment : (item.first_comment || '')
+      ).trim();
+      const hasFirstComment = Boolean(firstCommentText);
 
       await sb
         .from('admin_approvals')
@@ -236,7 +238,7 @@ export async function POST(request) {
           status: 'executed',
           caption: urlFreeCaption || finalCaption,
           first_comment: firstCommentText,
-          first_comment_posted: false,
+          first_comment_posted: !hasFirstComment,
           scheduled_for: new Date(fbRes.scheduledUnix * 1000).toISOString(),
           fb_post_id: fbRes.fbPostId,
           decided_at: new Date().toISOString(),
@@ -248,7 +250,7 @@ export async function POST(request) {
         id,
         status: 'executed',
         fbPostId: fbRes.fbPostId,
-        autoFirstCommentQueued: true,
+        autoFirstCommentQueued: hasFirstComment,
       });
     }
 
