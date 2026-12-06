@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { EvaloraMark } from '../EvaloraLogo';
+import RemoteAntigravityPanel from './RemoteAntigravityPanel';
 
 // Official EvaloraHub & Elora Brand Palette:
 // Primary = Black (#0D0D0D) + Warm Cream (#F6F1E7); Forest Green (#0F6B48) = Accent Only!
@@ -128,6 +129,7 @@ export default function AdminClient() {
   const [pinErr, setPinErr] = useState('');
 
   const [tab, setTab] = useState('approvals');
+  const [sidebarOpen, setSidebarOpen] = useState(false);
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(false);
   const [toast, setToast] = useState('');
@@ -553,74 +555,301 @@ export default function AdminClient() {
   const alerts = data?.alerts || [];
   const errorAlertCount = alerts.filter((a) => a.level === 'error').length;
 
+  const activeTabMeta = {
+    approvals: { title: 'Approval 2-Tahap', sub: 'Pengajuan Konsep & Siap Publish' },
+    studio: { title: 'Studio Siap Posting', sub: 'TikTok Reels, Carousel & Platform Manual' },
+    fb: { title: 'FB & Jadwal', sub: 'Analitik FB Page & Jadwal Tayang' },
+    copilot: { title: 'Co-Pilot & Ringkasan', sub: 'Chat Co-Pilot & Statistik Harian' },
+    remote_chat: { title: 'Remote Antigravity AI', sub: 'Kendalikan AI & Laptop langsung dari HP' },
+    remote_sessions: { title: 'Sesi & Status Laptop', sub: 'Heartbeat CPU, RAM, n8n & Riwayat Sesi' },
+  }[tab] || { title: 'EvaloraStudio', sub: 'Editorial Control Center' };
+
+  const selectSidebarTab = (nextTab) => {
+    setTab(nextTab);
+    setSidebarOpen(false);
+  };
+
   return (
     <div className="eh-studio" style={S.page}>
-      {/* Warm Translucent Sticky Header */}
-      <header
-        style={{
-          position: 'sticky',
-          top: 0,
-          zIndex: 30,
-          background: 'rgba(246, 241, 231, 0.88)',
-          backdropFilter: 'blur(14px)',
-          borderBottom: `1px solid ${C.sand}`,
-        }}
-      >
-        <div style={{ maxWidth: 1120, margin: '0 auto', padding: '13px 18px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-            <div style={{ width: 38, height: 38, borderRadius: 11, background: C.black, color: '#FFFDF9', display: 'grid', placeItems: 'center', boxShadow: '0 4px 12px rgba(13,13,13,0.16)' }}>
-              <EvaloraMark size={22} color="#FFFDF9" />
+      <style>{`
+        .eh-shell { display: flex; min-height: 100vh; }
+        .eh-sidebar-backdrop { display: none; position: fixed; inset: 0; background: rgba(13,13,13,0.46); z-index: 44; }
+        .eh-sidebar-backdrop.open { display: block; }
+        .eh-sidebar {
+          position: fixed; top: 0; bottom: 0; left: 0; width: 272px; z-index: 45;
+          background: #FFFDF9; border-right: 1px solid #E8DFD1;
+          display: flex; flex-direction: column; justify-content: space-between;
+          transform: translateX(-100%); transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1);
+          box-shadow: 0 18px 42px rgba(13,13,13,0.16);
+        }
+        .eh-sidebar.open { transform: translateX(0); }
+        .eh-main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+        .eh-mobile-menu-btn { display: inline-flex; }
+        .eh-mobile-close-btn { display: inline-flex; }
+        @media (min-width: 960px) {
+          .eh-sidebar-backdrop { display: none !important; }
+          .eh-sidebar {
+            position: sticky; top: 0; height: 100vh; transform: none !important;
+            box-shadow: none; flex-shrink: 0;
+          }
+          .eh-mobile-menu-btn { display: none !important; }
+          .eh-mobile-close-btn { display: none !important; }
+        }
+      `}</style>
+
+      <div className="eh-shell">
+        {/* Mobile Sidebar Backdrop */}
+        <div
+          className={`eh-sidebar-backdrop${sidebarOpen ? ' open' : ''}`}
+          onClick={() => setSidebarOpen(false)}
+        />
+
+        {/* Unified Left Sidebar (Admin Studio Konten + Remote Antigravity) */}
+        <aside className={`eh-sidebar${sidebarOpen ? ' open' : ''}`}>
+          <div style={{ overflowY: 'auto', flex: 1 }}>
+            {/* Sidebar Brand Header */}
+            <div style={{ padding: '16px 16px 14px', borderBottom: `1px solid ${C.sand}`, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                <div style={{ width: 36, height: 36, borderRadius: 10, background: C.black, color: '#FFFDF9', display: 'grid', placeItems: 'center' }}>
+                  <EvaloraMark size={20} color="#FFFDF9" />
+                </div>
+                <div>
+                  <div style={{ fontFamily: FONT_DISPLAY, fontSize: 19, lineHeight: 1, letterSpacing: '-0.03em', color: C.black }}>
+                    <strong style={{ fontWeight: 800 }}>evalora</strong><span style={{ fontWeight: 400, color: '#3F4642' }}>studio</span>
+                  </div>
+                  <div style={{ fontSize: 10.5, fontWeight: 700, color: C.muted, marginTop: 2 }}>All-in-One Control APK</div>
+                </div>
+              </div>
+              <button
+                className="eh-mobile-close-btn"
+                onClick={() => setSidebarOpen(false)}
+                style={{ width: 30, height: 30, borderRadius: 9, border: `1px solid ${C.sand}`, background: C.paper, color: C.ink, fontWeight: 800, alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}
+              >
+                ✕
+              </button>
             </div>
-            <div>
-              <div style={{ display: 'flex', alignItems: 'baseline', gap: 9 }}>
-                <span style={{ fontFamily: FONT_DISPLAY, fontSize: 24, lineHeight: 1, letterSpacing: '-0.04em', color: C.black }}>
-                  <strong style={{ fontWeight: 800 }}>evalora</strong><span style={{ fontWeight: 400, color: '#3F4642' }}>hub</span>
-                </span>
-                <span style={{ fontSize: 10.5, fontWeight: 800, color: C.forest, letterSpacing: '0.1em', textTransform: 'uppercase' }}>
-                  STUDIO
+
+            {/* Laptop Status Card */}
+            <div style={{ padding: '14px 14px 6px' }}>
+              <div
+                style={{
+                  padding: '10px 12px',
+                  borderRadius: 12,
+                  background: laptopOnline ? C.forestSoft : C.surfaceSoft,
+                  border: `1px solid ${laptopOnline ? C.forestBorder : C.sand}`,
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                }}
+              >
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                  <span style={{ width: 8, height: 8, borderRadius: '50%', background: laptopOnline ? C.forest : C.faint }} />
+                  <div>
+                    <div style={{ fontSize: 11.5, fontWeight: 800, color: laptopOnline ? C.forestDark : C.ink }}>
+                      {laptopOnline ? 'Laptop Online' : 'Cloud Mode 24/7'}
+                    </div>
+                    <div style={{ fontSize: 10.5, color: C.muted }}>Bridge + n8n</div>
+                  </div>
+                </div>
+                <span style={{ fontSize: 10, fontWeight: 800, padding: '2px 7px', borderRadius: 6, background: 'rgba(255,255,255,0.75)', color: C.ink }}>
+                  24/7
                 </span>
               </div>
-              <div style={{ fontSize: 11.5, color: C.muted, marginTop: 2 }}>{data?.nowWib || 'Editorial Control Center'}</div>
+            </div>
+
+            {/* GROUP 1: ADMIN STUDIO KONTEN */}
+            <div style={{ padding: '14px 14px 4px' }}>
+              <div style={{ padding: '0 8px 8px', fontSize: 10.5, fontWeight: 800, letterSpacing: '0.08em', textTransform: 'uppercase', color: C.faint }}>
+                Admin Studio Konten
+              </div>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                {[
+                  { id: 'approvals', icon: '💡', label: 'Approval 2-Tahap', count: totalApprovalBadge, badgeBg: C.black, badgeCol: '#FFFDF9' },
+                  { id: 'studio', icon: '🎬', label: 'Studio Siap Posting', count: readyStudioPacks.length, badgeBg: C.forest, badgeCol: '#FFFDF9' },
+                  { id: 'fb', icon: '📊', label: 'FB & Jadwal', count: data?.stats?.fbScheduled || 0, badgeBg: C.paper, badgeCol: C.muted },
+                  { id: 'copilot', icon: '✨', label: 'Co-Pilot & Ringkasan', count: 0 },
+                ].map((item) => {
+                  const active = tab === item.id;
+                  return (
+                    <button
+                      key={item.id}
+                      onClick={() => selectSidebarTab(item.id)}
+                      style={{
+                        width: '100%',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        padding: '10px 12px',
+                        borderRadius: 12,
+                        border: 'none',
+                        cursor: 'pointer',
+                        fontSize: 13,
+                        fontWeight: 700,
+                        background: active ? C.black : 'transparent',
+                        color: active ? '#FFFDF9' : C.ink,
+                        textAlign: 'left',
+                      }}
+                    >
+                      <span style={{ display: 'flex', alignItems: 'center', gap: 9 }}>
+                        <span>{item.icon}</span>
+                        <span>{item.label}</span>
+                      </span>
+                      {item.count > 0 && (
+                        <span
+                          style={{
+                            padding: '2px 8px',
+                            borderRadius: 999,
+                            fontSize: 10.5,
+                            fontWeight: 800,
+                            background: active ? 'rgba(255,253,249,0.22)' : item.badgeBg,
+                            color: active ? '#FFFDF9' : item.badgeCol,
+                          }}
+                        >
+                          {item.count}
+                        </span>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div style={{ margin: '12px 18px', borderTop: `1px solid ${C.sand}` }} />
+
+            {/* GROUP 2: REMOTE ANTIGRAVITY (DEDICATED SEPARATE SECTION) */}
+            <div style={{ padding: '4px 14px 16px' }}>
+              <div style={{ padding: '0 8px 8px', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                <span style={{ fontSize: 10.5, fontWeight: 800, letterSpacing: '0.08em', textTransform: 'uppercase', color: C.forest }}>
+                  Remote Antigravity
+                </span>
+                <span style={{ fontSize: 9.5, fontWeight: 800, padding: '2px 6px', borderRadius: 6, background: C.forestSoft, color: C.forestDark }}>
+                  LIVE
+                </span>
+              </div>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                {[
+                  { id: 'remote_chat', icon: '🤖', label: 'Chat & Perintah AI', dot: laptopOnline },
+                  { id: 'remote_sessions', icon: '🖥️', label: 'Sesi & Status Laptop', dot: false },
+                ].map((item) => {
+                  const active = tab === item.id;
+                  return (
+                    <button
+                      key={item.id}
+                      onClick={() => selectSidebarTab(item.id)}
+                      style={{
+                        width: '100%',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        padding: '10px 12px',
+                        borderRadius: 12,
+                        border: 'none',
+                        cursor: 'pointer',
+                        fontSize: 13,
+                        fontWeight: 700,
+                        background: active ? C.black : 'transparent',
+                        color: active ? '#FFFDF9' : C.ink,
+                        textAlign: 'left',
+                      }}
+                    >
+                      <span style={{ display: 'flex', alignItems: 'center', gap: 9 }}>
+                        <span>{item.icon}</span>
+                        <span>{item.label}</span>
+                      </span>
+                      {item.dot && (
+                        <span style={{ width: 8, height: 8, borderRadius: '50%', background: active ? '#8CE5BE' : C.forest }} />
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
             </div>
           </div>
 
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-            <span
-              style={
-                laptopOnline
-                  ? S.pill(C.forestSoft, C.forestDark, C.forestBorder)
-                  : S.pill(C.surface, C.muted, C.sandStrong)
-              }
-              title={`Terakhir terlihat: ${data?.laptop?.lastSeenWib || '-'}`}
-            >
-              <span style={{ width: 7, height: 7, borderRadius: '50%', background: laptopOnline ? C.forest : C.faint }} />
-              {laptopOnline ? 'Studio Laptop Online' : 'Cloud Mode 24/7'}
-            </span>
-            {installPrompt && (
-              <button onClick={triggerPwaInstall} style={{ ...S.btn('forest'), padding: '8px 13px', fontSize: 12.5 }}>
-                📲 Install App
-              </button>
-            )}
-            <button
-              onClick={() => setAlertsOpen((v) => !v)}
-              style={{
-                ...S.btn(errorAlertCount > 0 ? 'danger' : 'ghost'),
-                padding: '8px 13px',
-                position: 'relative',
-              }}
-              title="Pusat Peringatan & Log Error"
-            >
-              🔔 {alerts.length > 0 ? `(${alerts.length})` : ''}
-            </button>
-            <button onClick={() => fetchOverview()} style={{ ...S.btn('ghost'), padding: '8px 12px' }} disabled={loading} title="Refresh data">
-              {loading ? '...' : '↻'}
-            </button>
-            <button onClick={handleLogout} style={{ ...S.btn('ghost'), padding: '8px 13px' }}>
+          {/* Sidebar Footer */}
+          <div style={{ padding: '12px 14px', borderTop: `1px solid ${C.sand}`, background: C.surfaceSoft, display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+            <div>
+              <div style={{ fontSize: 11.5, fontWeight: 800, color: C.ink }}>Admin Terkunci 🔒</div>
+              <div style={{ fontSize: 10.5, color: C.muted }}>{data?.nowWib || 'Unified v2.0'}</div>
+            </div>
+            <button onClick={handleLogout} style={{ ...S.btn('ghost'), padding: '6px 10px', fontSize: 11.5 }}>
               Keluar
             </button>
           </div>
-        </div>
-      </header>
+        </aside>
+
+        {/* Main Content Column */}
+        <div className="eh-main">
+          {/* Warm Translucent Sticky Top Bar */}
+          <header
+            style={{
+              position: 'sticky',
+              top: 0,
+              zIndex: 30,
+              background: 'rgba(246, 241, 231, 0.90)',
+              backdropFilter: 'blur(14px)',
+              borderBottom: `1px solid ${C.sand}`,
+            }}
+          >
+            <div style={{ maxWidth: 1120, margin: '0 auto', padding: '11px 16px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
+                <button
+                  className="eh-mobile-menu-btn"
+                  onClick={() => setSidebarOpen(true)}
+                  style={{
+                    width: 38,
+                    height: 38,
+                    borderRadius: 11,
+                    border: `1px solid ${C.sandStrong}`,
+                    background: C.surface,
+                    color: C.ink,
+                    fontSize: 18,
+                    fontWeight: 800,
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    cursor: 'pointer',
+                    flexShrink: 0,
+                  }}
+                  title="Buka Sidebar Menu"
+                >
+                  ☰
+                </button>
+                <div style={{ minWidth: 0 }}>
+                  <div style={{ fontSize: 16, fontWeight: 800, color: C.black, lineHeight: 1.2, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                    {activeTabMeta.title}
+                  </div>
+                  <div style={{ fontSize: 11.5, color: C.muted, marginTop: 1, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                    {activeTabMeta.sub}
+                  </div>
+                </div>
+              </div>
+
+              <div style={{ display: 'flex', alignItems: 'center', gap: 7, flexShrink: 0 }}>
+                <button
+                  onClick={() => selectSidebarTab(tab === 'remote_chat' ? 'studio' : 'remote_chat')}
+                  style={{ ...S.btn(tab === 'remote_chat' ? 'ghost' : 'accent'), padding: '7px 11px', fontSize: 12 }}
+                  title="Pindah cepat antara Remote AI dan Studio"
+                >
+                  {tab === 'remote_chat' ? '🎬 Studio' : '🤖 Remote AI'}
+                </button>
+                {installPrompt && (
+                  <button onClick={triggerPwaInstall} style={{ ...S.btn('forest'), padding: '7px 11px', fontSize: 12 }}>
+                    📲 Install
+                  </button>
+                )}
+                <button
+                  onClick={() => setAlertsOpen((v) => !v)}
+                  style={{ ...S.btn(errorAlertCount > 0 ? 'danger' : 'ghost'), padding: '7px 11px', fontSize: 12 }}
+                  title="Pusat Peringatan & Log Error"
+                >
+                  🔔{alerts.length > 0 ? ` ${alerts.length}` : ''}
+                </button>
+                <button onClick={() => fetchOverview()} style={{ ...S.btn('ghost'), padding: '7px 10px', fontSize: 12.5 }} disabled={loading} title="Refresh data">
+                  {loading ? '...' : '↻'}
+                </button>
+              </div>
+            </div>
+          </header>
 
       {/* Live Error Banner + Alert Center Drawer */}
       {(errorAlertCount > 0 || alertsOpen) && (
@@ -785,65 +1014,14 @@ export default function AdminClient() {
       )}
 
       <div style={S.wrap}>
-        {/* Navigation Bar (Modern Pill Tabs — Radar Cuan Removed!) */}
-        <div
-          style={{
-            display: 'flex',
-            gap: 8,
-            marginBottom: 20,
-            overflowX: 'auto',
-            padding: '6px',
-            background: C.surface,
-            border: `1px solid ${C.sand}`,
-            borderRadius: 16,
-            boxShadow: '0 4px 14px rgba(24, 32, 29, 0.03)',
-          }}
-        >
-          {[
-            { id: 'approvals', label: `💡 Approval 2-Tahap`, count: totalApprovalBadge },
-            { id: 'studio', label: `🎬 Studio Siap Posting`, count: readyStudioPacks.length },
-            { id: 'copilot', label: '✨ Co-Pilot & Ringkasan', count: 0 },
-            { id: 'fb', label: `📊 FB & Jadwal`, count: data?.stats?.fbScheduled || 0 },
-          ].map((t) => {
-            const active = tab === t.id;
-            return (
-              <button
-                key={t.id}
-                onClick={() => setTab(t.id)}
-                style={{
-                  padding: '10px 16px',
-                  borderRadius: 12,
-                  fontSize: 13.5,
-                  fontWeight: 700,
-                  whiteSpace: 'nowrap',
-                  cursor: 'pointer',
-                  border: active ? `1px solid ${C.black}` : '1px solid transparent',
-                  background: active ? C.black : 'transparent',
-                  color: active ? '#FFFDF9' : C.muted,
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: 8,
-                }}
-              >
-                <span>{t.label}</span>
-                {t.count > 0 && (
-                  <span
-                    style={{
-                      padding: '2px 8px',
-                      borderRadius: 999,
-                      fontSize: 11,
-                      fontWeight: 800,
-                      background: active ? 'rgba(255,253,249,0.22)' : C.terracottaSoft,
-                      color: active ? '#FFFDF9' : C.terracotta,
-                    }}
-                  >
-                    {t.count}
-                  </span>
-                )}
-              </button>
-            );
-          })}
-        </div>
+        {/* ==================== DEDICATED REMOTE ANTIGRAVITY TABS ==================== */}
+        {(tab === 'remote_chat' || tab === 'remote_sessions') && (
+          <RemoteAntigravityPanel
+            view={tab}
+            onSelectTab={(nextTab) => selectSidebarTab(nextTab)}
+            onNotify={notify}
+          />
+        )}
 
         {/* ==================== TAB 1: APPROVAL 2-TAHAP ==================== */}
         {tab === 'approvals' && (
@@ -1722,6 +1900,8 @@ export default function AdminClient() {
             )}
           </div>
         )}
+      </div>
+        </div>
       </div>
     </div>
   );
