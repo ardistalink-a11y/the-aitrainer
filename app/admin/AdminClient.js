@@ -723,13 +723,39 @@ export default function AdminClient() {
                   Remote Antigravity
                 </span>
                 <span style={{ fontSize: 9.5, fontWeight: 800, padding: '2px 6px', borderRadius: 6, background: C.forestSoft, color: C.forestDark }}>
-                  LIVE
+                  LAPTOP
                 </span>
               </div>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
+                <a
+                  href="https://antigravity.google.com"
+                  target="_blank"
+                  rel="noreferrer"
+                  onClick={() => setSidebarOpen(false)}
+                  style={{
+                    width: '100%',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    padding: '11px 12px',
+                    borderRadius: 12,
+                    textDecoration: 'none',
+                    fontSize: 13,
+                    fontWeight: 800,
+                    background: C.forest,
+                    color: '#FFFDF9',
+                    boxShadow: '0 4px 12px rgba(15,107,72,0.22)',
+                  }}
+                >
+                  <span style={{ display: 'flex', alignItems: 'center', gap: 9 }}>
+                    <span>🌐</span>
+                    <span>Antigravity Laptop</span>
+                  </span>
+                  <span style={{ fontSize: 12, opacity: 0.9 }}>↗</span>
+                </a>
                 {[
-                  { id: 'remote_chat', icon: '🤖', label: 'Chat & Perintah AI', dot: laptopOnline },
-                  { id: 'remote_sessions', icon: '🖥️', label: 'Sesi & Status Laptop', dot: false },
+                  { id: 'remote_chat', icon: '🤖', label: 'Remote Hub & Bridge', dot: laptopOnline },
+                  { id: 'remote_sessions', icon: '🖥️', label: 'Status Laptop (CPU/n8n)', dot: false },
                 ].map((item) => {
                   const active = tab === item.id;
                   return (
@@ -825,13 +851,15 @@ export default function AdminClient() {
               </div>
 
               <div style={{ display: 'flex', alignItems: 'center', gap: 7, flexShrink: 0 }}>
-                <button
-                  onClick={() => selectSidebarTab(tab === 'remote_chat' ? 'studio' : 'remote_chat')}
-                  style={{ ...S.btn(tab === 'remote_chat' ? 'ghost' : 'accent'), padding: '7px 11px', fontSize: 12 }}
-                  title="Pindah cepat antara Remote AI dan Studio"
+                <a
+                  href="https://antigravity.google.com"
+                  target="_blank"
+                  rel="noreferrer"
+                  style={{ ...S.btn('accent'), padding: '7px 11px', fontSize: 12, textDecoration: 'none' }}
+                  title="Buka Sesi Antigravity Laptop Resmi"
                 >
-                  {tab === 'remote_chat' ? '🎬 Studio' : '🤖 Remote AI'}
-                </button>
+                  🌐 Antigravity ↗
+                </a>
                 {installPrompt && (
                   <button onClick={triggerPwaInstall} style={{ ...S.btn('forest'), padding: '7px 11px', fontSize: 12 }}>
                     📲 Install

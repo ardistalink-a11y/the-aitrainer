@@ -403,6 +403,47 @@ export default function RemoteAntigravityPanel({ view = 'remote_chat', onSelectT
         boxShadow: '0 8px 28px rgba(24,32,29,0.05)',
       }}
     >
+      {/* Official Antigravity Desktop Direct Remote Banner */}
+      <div
+        style={{
+          padding: '12px 14px',
+          background: C.forestSoft,
+          borderBottom: `1px solid ${C.forestBorder}`,
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          gap: 10,
+          flexWrap: 'wrap',
+        }}
+      >
+        <div style={{ flex: 1, minWidth: 200 }}>
+          <div style={{ fontSize: 12.5, fontWeight: 800, color: C.forestDark }}>
+            🌐 Hubungkan Langsung ke Sesi Antigravity Desktop di Laptop (Resmi)
+          </div>
+          <div style={{ fontSize: 11.5, color: C.muted, marginTop: 2 }}>
+            Pastikan di Antigravity Laptop aktif: <b>Settings → Application → Enable Remote Control</b>, lalu tap tombol kanan untuk langsung masuk ke chat yang sama.
+          </div>
+        </div>
+        <a
+          href="https://antigravity.google.com"
+          target="_blank"
+          rel="noreferrer"
+          style={{
+            padding: '9px 14px',
+            borderRadius: 11,
+            background: C.forest,
+            color: '#FFFDF9',
+            fontSize: 12.5,
+            fontWeight: 800,
+            textDecoration: 'none',
+            whiteSpace: 'nowrap',
+            boxShadow: '0 4px 12px rgba(15,107,72,0.22)',
+          }}
+        >
+          🚀 Buka Antigravity Laptop ↗
+        </a>
+      </div>
+
       {/* Top Control Strip: Workspace + Mode + New Session */}
       <div
         style={{
