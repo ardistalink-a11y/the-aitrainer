@@ -1069,7 +1069,7 @@ export default function ProjectList() {
                       </select>
 
                       <select value={country} onChange={(e) => selectCountry(e.target.value)} aria-label="Filter by country">
-                        <option value="all">Open to: All</option>
+                        <option value="all">Country: All</option>
                         {sortedCountries.length ? <option value="worldwide">Worldwide only</option> : null}
                         {sortedCountries.map((c) => (
                           <option key={c.code} value={c.code}>
@@ -1085,12 +1085,14 @@ export default function ProjectList() {
                         ))}
                       </select>
 
-                      <select value={mine} onChange={(e) => change(setMine)(e.target.value)} aria-label="Filter by application status">
-                        <option value="all">Status: All</option>
-                        <option value="none">Not applied</option>
-                        <option value="applied">Applied</option>
-                        <option value="process">In process</option>
-                      </select>
+                      {userId ? (
+                        <select value={mine} onChange={(e) => change(setMine)(e.target.value)} aria-label="Filter by application status">
+                          <option value="all">Status: All</option>
+                          <option value="none">Not applied</option>
+                          <option value="applied">Applied</option>
+                          <option value="process">In process</option>
+                        </select>
+                      ) : null}
                     </div>
 
                     <div className="sort-wrap">
@@ -1112,16 +1114,6 @@ export default function ProjectList() {
                       >
                         New (48h)
                       </button>
-
-                      {showVisitorChip ? (
-                        <button
-                          type="button"
-                          className={`qchip${country === visitorCountry ? ' active' : ''}`}
-                          onClick={() => selectCountry(country === visitorCountry ? 'all' : visitorCountry)}
-                        >
-                          {countryLabel(visitorCountry)}
-                        </button>
-                      ) : null}
 
                       {isSpecificCountry ? (
                         <button
@@ -1252,7 +1244,7 @@ export default function ProjectList() {
                               </div>
                               {closed ? (
                                 <span className="badge">Closed</span>
-                              ) : (
+                              ) : userId ? (
                                 <select
                                   className="mark"
                                   data-mark={m}
@@ -1266,7 +1258,7 @@ export default function ProjectList() {
                                     </option>
                                   ))}
                                 </select>
-                              )}
+                              ) : null}
                             </div>
                           </li>
                         );

@@ -128,7 +128,7 @@ export default function AdminClient() {
   const [pin, setPin] = useState('');
   const [pinErr, setPinErr] = useState('');
 
-  const [tab, setTab] = useState('approvals');
+  const [tab, setTab] = useState('approval1');
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(false);
@@ -547,7 +547,8 @@ export default function AdminClient() {
 
   const conceptApprovals = (data?.approvals || []).filter((a) => ['concept_pending', 'concept_approved', 'rendering'].includes(a.status));
   const pendingApprovals = (data?.approvals || []).filter((a) => a.status === 'pending');
-  const totalApprovalBadge = conceptApprovals.filter((a) => a.status === 'concept_pending').length + pendingApprovals.length;
+  const approval1Badge = conceptApprovals.filter((a) => a.status === 'concept_pending').length;
+  const approval2Badge = pendingApprovals.length;
   const studioPacks = data?.studioPacks || [];
   const readyStudioPacks = studioPacks.filter((p) => p.status === 'ready');
   const laptopOnline = Boolean(data?.laptop?.online);
@@ -556,9 +557,11 @@ export default function AdminClient() {
   const errorAlertCount = alerts.filter((a) => a.level === 'error').length;
 
   const activeTabMeta = {
-    approvals: { title: 'Approval 2-Tahap', sub: 'Pengajuan Konsep & Siap Publish' },
-    studio: { title: 'Studio Siap Posting', sub: 'TikTok Reels, Carousel & Platform Manual' },
-    fb: { title: 'FB & Jadwal', sub: 'Analitik FB Page & Jadwal Tayang' },
+    approval1: { title: 'Approval 1', sub: 'Pengajuan Konsep Tahap 1 (Hemat Token)' },
+    approval2: { title: 'Approval 2', sub: 'Review Visual Final & Siap Publish' },
+    studio: { title: 'Studio Ready', sub: 'TikTok Reels, Carousel & Platform Manual' },
+    schedule_fb: { title: 'Schedule FB', sub: 'Antrean Jadwal Tayang di Facebook Page' },
+    report_fb: { title: 'Report FB Page', sub: 'Performa Postingan Terbaru & Followers Evalora' },
     copilot: { title: 'Co-Pilot & Ringkasan', sub: 'Chat Co-Pilot & Statistik Harian' },
     remote_chat: { title: 'Remote Antigravity AI', sub: 'Kendalikan AI & Laptop langsung dari HP' },
     remote_sessions: { title: 'Sesi & Status Laptop', sub: 'Heartbeat CPU, RAM, n8n & Riwayat Sesi' },
@@ -664,10 +667,11 @@ export default function AdminClient() {
               </div>
               <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
                 {[
-                  { id: 'approvals', icon: '💡', label: 'Approval 2-Tahap', count: totalApprovalBadge, badgeBg: C.black, badgeCol: '#FFFDF9' },
-                  { id: 'studio', icon: '🎬', label: 'Studio Siap Posting', count: readyStudioPacks.length, badgeBg: C.forest, badgeCol: '#FFFDF9' },
-                  { id: 'fb', icon: '📊', label: 'FB & Jadwal', count: data?.stats?.fbScheduled || 0, badgeBg: C.paper, badgeCol: C.muted },
-                  { id: 'copilot', icon: '✨', label: 'Co-Pilot & Ringkasan', count: 0 },
+                  { id: 'approval1', icon: '💡', label: 'Approval 1', count: approval1Badge, badgeBg: C.black, badgeCol: '#FFFDF9' },
+                  { id: 'approval2', icon: '✅', label: 'Approval 2', count: approval2Badge, badgeBg: C.terracotta, badgeCol: '#FFFDF9' },
+                  { id: 'studio', icon: '🎬', label: 'Studio Ready', count: readyStudioPacks.length, badgeBg: C.forest, badgeCol: '#FFFDF9' },
+                  { id: 'schedule_fb', icon: '🗓️', label: 'Schedule FB', count: data?.fb?.scheduledCount || 0, badgeBg: C.paper, badgeCol: C.muted },
+                  { id: 'report_fb', icon: '📊', label: 'Report FB Page', count: 0 },
                 ].map((item) => {
                   const active = tab === item.id;
                   return (
@@ -754,6 +758,7 @@ export default function AdminClient() {
                   <span style={{ fontSize: 12, opacity: 0.9 }}>↗</span>
                 </a>
                 {[
+                  { id: 'copilot', icon: '✨', label: 'Co-Pilot & Ringkasan', dot: false },
                   { id: 'remote_chat', icon: '🤖', label: 'Remote Hub & Bridge', dot: laptopOnline },
                   { id: 'remote_sessions', icon: '🖥️', label: 'Status Laptop (CPU/n8n)', dot: false },
                 ].map((item) => {
@@ -1051,8 +1056,8 @@ export default function AdminClient() {
           />
         )}
 
-        {/* ==================== TAB 1: APPROVAL 2-TAHAP ==================== */}
-        {tab === 'approvals' && (
+        {/* ==================== TAB 1: APPROVAL 1 (TAHAP 1 KONSEP) ==================== */}
+        {tab === 'approval1' && (
           <div className="eh-fade" style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
             {/* TAHAP 1: PENGAJUAN KONSEP (DIPISAH PER PLATFORM, 100% BAHASA INDONESIA) */}
             <div style={S.card}>
@@ -1330,7 +1335,12 @@ export default function AdminClient() {
                 </div>
               )}
             </div>
+          </div>
+        )}
 
+        {/* ==================== TAB 2: APPROVAL 2 (VISUAL FINAL SIAP PUBLISH) ==================== */}
+        {tab === 'approval2' && (
+          <div className="eh-fade" style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
             {/* TAHAP 2: VISUAL FINAL SIAP APPROVE (DISATUKAN DALAM 1 DAFTAR BERSIH) */}
             <div style={S.card}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: 10, marginBottom: 14 }}>
@@ -1719,7 +1729,7 @@ export default function AdminClient() {
           <div className="eh-fade" style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
             {/* 4 Clean Editorial Stat Cards */}
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 12 }}>
-              <div className="eh-card" style={{ ...S.card, padding: 18, cursor: 'pointer' }} onClick={() => setTab('approvals')}>
+              <div className="eh-card" style={{ ...S.card, padding: 18, cursor: 'pointer' }} onClick={() => setTab('approval1')}>
                 <div style={{ fontSize: 11, fontWeight: 800, color: C.muted, letterSpacing: '0.06em' }}>KONSEP TAHAP 1</div>
                 <div style={{ fontFamily: FONT_SERIF, fontSize: 42, lineHeight: 1.1, color: C.terracotta, marginTop: 4 }}>
                   {data?.stats?.conceptPending ?? 0}
@@ -1733,7 +1743,7 @@ export default function AdminClient() {
                 </div>
                 <div style={{ fontSize: 12, color: C.muted }}>TikTok · FB Pro · Reddit · Threads</div>
               </div>
-              <div className="eh-card" style={{ ...S.card, padding: 18, cursor: 'pointer' }} onClick={() => setTab('fb')}>
+              <div className="eh-card" style={{ ...S.card, padding: 18, cursor: 'pointer' }} onClick={() => setTab('schedule_fb')}>
                 <div style={{ fontSize: 11, fontWeight: 800, color: C.muted, letterSpacing: '0.06em' }}>JADWAL FB AKTIF</div>
                 <div style={{ fontFamily: FONT_SERIF, fontSize: 42, lineHeight: 1.1, color: C.ink, marginTop: 4 }}>
                   {data?.stats?.fbScheduled ?? 0}
@@ -1863,13 +1873,13 @@ export default function AdminClient() {
           </div>
         )}
 
-        {/* ==================== TAB 4: FB & JADWAL ==================== */}
-        {tab === 'fb' && (
+        {/* ==================== TAB 4: SCHEDULE FB (KHUSUS JADWAL SAJA) ==================== */}
+        {tab === 'schedule_fb' && (
           <div className="eh-fade" style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
             <div style={S.card}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12, flexWrap: 'wrap', gap: 8 }}>
                 <h2 style={{ fontFamily: FONT_SERIF, fontSize: 28, fontWeight: 400, margin: 0, color: C.ink }}>
-                  Antrean Terjadwal di Server Facebook ({data?.fb?.scheduledCount || 0})
+                  Schedule FB Page ({data?.fb?.scheduledCount || 0})
                 </h2>
                 <span style={S.pill(fbRunway > 0 ? C.forestSoft : C.amberSoft, fbRunway > 0 ? C.forestDark : C.amberText)}>
                   {fbRunway > 0 ? `Aman sampai ${data?.fb?.furthestWib}` : 'Kosong (Mode Draft)'}
@@ -1889,11 +1899,16 @@ export default function AdminClient() {
                 </div>
               )}
             </div>
+          </div>
+        )}
 
+        {/* ==================== TAB 5: REPORT FB PAGE ==================== */}
+        {tab === 'report_fb' && (
+          <div className="eh-fade" style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
             <div style={S.card}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14, flexWrap: 'wrap', gap: 8 }}>
                 <h2 style={{ fontFamily: FONT_SERIF, fontSize: 28, fontWeight: 400, margin: 0, color: C.ink }}>
-                  10 Postingan FB Terbaru ({data?.fb?.pageName || 'Evalora'})
+                  Report FB Page ({data?.fb?.pageName || 'Evalora'})
                 </h2>
                 {data?.fb?.followersCount > 0 && (
                   <span style={S.pill(C.forestSoft, C.forestDark, C.forestBorder)}>👥 {data.fb.followersCount} Followers</span>
