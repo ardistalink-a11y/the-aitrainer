@@ -1653,11 +1653,16 @@ export default function AdminClient() {
 
                           {isVideo && urls[0] && (
                             <div style={{ display: 'flex', gap: 16, flexWrap: 'wrap', alignItems: 'flex-start' }}>
-                              <video src={urls[0]} controls playsInline preload="metadata" style={{ width: '100%', maxWidth: 260, aspectRatio: '9/16', borderRadius: 14, border: `1px solid ${C.sand}`, background: '#111' }} />
+                              <video key={urls[0]} src={urls[0]} controls playsInline preload="metadata" style={{ width: '100%', maxWidth: 260, aspectRatio: '9/16', borderRadius: 14, border: `1px solid ${C.sand}`, background: '#111' }} />
                               <div style={{ flex: 1, minWidth: 220, display: 'flex', flexDirection: 'column', gap: 10 }}>
-                                <a href={urls[0]} download target="_blank" rel="noreferrer" style={{ ...S.btn('primary'), textDecoration: 'none', alignSelf: 'flex-start' }}>
-                                  ⬇️ Download MP4 (Tanpa Watermark)
-                                </a>
+                                <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                                  <a href={urls[0]} download target="_blank" rel="noreferrer" style={{ ...S.btn('primary'), textDecoration: 'none' }}>
+                                    ⬇️ Download MP4
+                                  </a>
+                                  <a href={urls[0]} target="_blank" rel="noreferrer" style={{ ...S.btn('ghost'), textDecoration: 'none' }}>
+                                    🔊 Buka di Player
+                                  </a>
+                                </div>
                                 {pack.extra_text && (
                                   <div style={{ background: '#FFFFFF', border: `1px solid ${C.sand}`, borderRadius: 12, padding: 12, fontSize: 13, color: C.muted, lineHeight: 1.5 }}>
                                     {pack.extra_text}

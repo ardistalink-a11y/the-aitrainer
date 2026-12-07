@@ -94,32 +94,35 @@ export async function GET() {
     const dbAlerts = (alertsRes.data || []).map((a) => ({ ...a, createdWib: formatWib(a.created_at) }));
     const allAlerts = [...liveAlerts.map((a) => ({ ...a, createdWib: formatWib(a.created_at) })), ...dbAlerts];
 
-    return NextResponse.json({
-      nowWib: formatWib(Date.now()),
-      laptop: {
-        online: laptopOnline,
-        lastSeenWib: lastSeenMs ? formatWib(lastSeenMs) : 'Belum pernah terhubung',
-        meta: hb?.meta || {},
+    return NextResponse.json(
+      {
+        nowWib: formatWib(Date.now()),
+        laptop: {
+          online: laptopOnline,
+          lastSeenWib: lastSeenMs ? formatWib(lastSeenMs) : 'Belum pernah terhubung',
+          meta: hb?.meta || {},
+        },
+        stats: {
+          openJobs: totalOpenRes.count || 0,
+          activeReferrals: activeRefRes.count || 0,
+          fbScheduled: fb.scheduledCount || 0,
+          fbRunwayDays: fb.runwayDays || 0,
+          conceptPending: conceptApprovals.filter((a) => a.status === 'concept_pending').length,
+          pendingApprovals: pendingApprovals.length,
+          readyStudioPacks: readyStudioPacks.length,
+          breaking24h: newsRadar.breaking.length,
+          alertCount: allAlerts.length,
+        },
+        fb,
+        approvals,
+        studioPacks,
+        commands,
+        alerts: allAlerts,
+        breakingNews: newsRadar.breaking,
+        chatMessages: (chatRes.data || []).reverse(),
       },
-      stats: {
-        openJobs: totalOpenRes.count || 0,
-        activeReferrals: activeRefRes.count || 0,
-        fbScheduled: fb.scheduledCount || 0,
-        fbRunwayDays: fb.runwayDays || 0,
-        conceptPending: conceptApprovals.filter((a) => a.status === 'concept_pending').length,
-        pendingApprovals: pendingApprovals.length,
-        readyStudioPacks: readyStudioPacks.length,
-        breaking24h: newsRadar.breaking.length,
-        alertCount: allAlerts.length,
-      },
-      fb,
-      approvals,
-      studioPacks,
-      commands,
-      alerts: allAlerts,
-      breakingNews: newsRadar.breaking,
-      chatMessages: (chatRes.data || []).reverse(),
-    });
+      { headers: { 'Cache-Control': 'no-store, no-cache, must-revalidate, max-age=0' } }
+    );
   } catch (err) {
     return NextResponse.json({ error: err.message }, { status: 500 });
   }
