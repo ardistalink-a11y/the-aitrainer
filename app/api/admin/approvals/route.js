@@ -136,16 +136,20 @@ export async function POST(request) {
       const isTextOnly = item.media_format === 'TEXT_ONLY' || ['fb_personal', 'reddit', 'threads'].includes(item.platform);
 
       if (isTextOnly) {
+        const studioTitle =
+          (['reddit', 'threads'].includes(item.platform) && item.concept_outline?.final_title_en)
+            ? item.concept_outline.final_title_en
+            : item.title;
         await sb.from('admin_studio_packs').insert({
           platform: item.platform || 'fb_personal',
           pillar_type: item.pillar_type || 'AI_NEWS',
           media_format: 'TEXT_ONLY',
           language: item.language || 'id',
-          title: item.title,
+          title: studioTitle,
           caption: finalCaption,
           extra_text: item.extra_text || '',
           media_urls: [],
-          meta: { from_concept_id: item.id, story_arc: item.concept_outline?.story_arc || [] },
+          meta: { from_concept_id: item.id, story_arc: item.concept_outline?.story_arc || [], pitch_title_id: item.title },
           status: 'ready',
         });
         await sb

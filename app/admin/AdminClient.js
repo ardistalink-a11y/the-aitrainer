@@ -1633,7 +1633,17 @@ export default function AdminClient() {
                             </button>
                           </div>
 
-                          <div style={{ fontFamily: FONT_SERIF, fontSize: 25, color: C.ink }}>{pack.title}</div>
+                          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+                            <div style={{ fontFamily: FONT_SERIF, fontSize: 25, color: C.ink }}>{pack.title}</div>
+                            {pack.platform === 'reddit' && (
+                              <button
+                                style={{ ...S.btn('ghost'), padding: '5px 11px', fontSize: 12 }}
+                                onClick={() => copyText(pack.title, 'Judul Reddit (EN)')}
+                              >
+                                📋 Copy Judul
+                              </button>
+                            )}
+                          </div>
 
                           {isCarousel && urls.length > 0 && (
                             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(160px, 1fr))', gap: 10 }}>
