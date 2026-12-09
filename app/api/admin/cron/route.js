@@ -36,16 +36,22 @@ export async function GET(request) {
     const force = urlObj.searchParams.get('force') === '1';
     const commentsOnly = urlObj.searchParams.get('comments_only') === '1';
     const sb = getSupabaseAdmin();
+    const { data: fbPauseRow } = await sb.from('admin_heartbeat').select('meta').eq('id', 'fb_automation_state').maybeSingle();
+    const fbPaused = Boolean(fbPauseRow?.meta?.paused);
 
-    // 1. Always post any due Facebook Opsi B Referral First Comments (24/7 Cloud!)
-    const firstCommentRun = await processPendingFirstComments().catch((e) => ({ posted: 0, error: e.message }));
+    // 1. Always post any due Facebook Opsi B Referral First Comments (24/7 Cloud!) unless paused
+    const firstCommentRun = fbPaused
+      ? { posted: 0, paused: true }
+      : await processPendingFirstComments().catch((e) => ({ posted: 0, error: e.message }));
     if (commentsOnly) {
-      return NextResponse.json({ ok: true, mode: 'comments_only', firstCommentRun });
+      return NextResponse.json({ ok: true, mode: 'comments_only', fbPaused, firstCommentRun });
     }
 
     // 2. Full 24/7 System Telemetry Audit (works even when laptop is OFF!)
     const [fb, highPay, newsRadar, hbRes, remoteHbRes, approvalsRes, studioRes, cmdsRes, alertsRes] = await Promise.all([
-      getFacebookTelemetry(),
+      fbPaused
+        ? Promise.resolve({ configured: true, paused: true, scheduledCount: 0, runwayDays: 0, furthestWib: 'Dijeda sementara', error: null })
+        : getFacebookTelemetry(),
       getHighPayUnreferredJobs(6),
       getBreakingNews24h(),
       sb.from('admin_heartbeat').select('*').eq('id', 'local_n8n').maybeSingle(),
@@ -60,7 +66,7 @@ export async function GET(request) {
     const conceptPending = allApprovals.filter((a) => a.status === 'concept_pending');
     const stage2Pending = allApprovals.filter((a) => a.status === 'pending');
     const renderingItems = allApprovals.filter((a) => ['concept_approved', 'rendering'].includes(a.status));
-    const delayedComments = allApprovals.filter(
+    const delayedComments = fbPaused ? [] : allApprovals.filter(
       (a) => a.platform === 'fb_page' && a.status === 'executed' && a.first_comment_posted === false && a.scheduled_for && Date.parse(a.scheduled_for) < Date.now() - 20 * 60 * 1000
     );
 
@@ -82,11 +88,11 @@ export async function GET(request) {
     const dbFurthestMs = dbFutureFb.length ? dbFutureFb[dbFutureFb.length - 1] : 0;
     const dbRunwayDays = dbFurthestMs ? Math.round(((dbFurthestMs - Date.now()) / 86400000) * 10) / 10 : 0;
 
-    const effectiveScheduledCount = fb.error ? dbFutureFb.length : Number(fb.scheduledCount || 0);
-    const effectiveFurthestWib = fb.error ? (dbFurthestMs ? formatWib(dbFurthestMs) : 'Token FB perlu diperbarui') : (fb.furthestWib || 'Belum ada');
-    const runwayDays = fb.error ? dbRunwayDays : Number(fb.runwayDays || 0);
-    // Never auto-queue a 7-day generation batch when FB Graph API is merely reporting an auth error!
-    const lowStock = !fb.error && runwayDays < MIN_RUNWAY_DAYS;
+    const effectiveScheduledCount = (fb.error || fbPaused) ? dbFutureFb.length : Number(fb.scheduledCount || 0);
+    const effectiveFurthestWib = (fb.error || fbPaused) ? (dbFurthestMs ? formatWib(dbFurthestMs) : 'Dijeda sementara') : (fb.furthestWib || 'Belum ada');
+    const runwayDays = (fb.error || fbPaused) ? dbRunwayDays : Number(fb.runwayDays || 0);
+    // Never auto-queue a 7-day generation batch when FB Graph API is paused or merely reporting an auth error!
+    const lowStock = !fbPaused && !fb.error && runwayDays < MIN_RUNWAY_DAYS;
     const stockCapped = runwayDays >= MAX_STOCK_DAYS;
 
     // 3. Auto-Queue Stock Replenishment (Min 3 days / Max 14 days policy) — executes the moment laptop boots!
