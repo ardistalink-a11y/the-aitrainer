@@ -74,8 +74,19 @@ export async function GET(request) {
     );
     const laptopOnline = Boolean(lastSeenMs && Date.now() - lastSeenMs < 120 * 1000);
 
-    const runwayDays = Number(fb.runwayDays || 0);
-    const lowStock = runwayDays < MIN_RUNWAY_DAYS;
+    // Fallback estimate from executed DB schedule if Graph API token is temporarily invalidated
+    const dbFutureFb = allApprovals
+      .filter((a) => a.platform === 'fb_page' && a.status === 'executed' && a.scheduled_for && Date.parse(a.scheduled_for) > Date.now())
+      .map((a) => Date.parse(a.scheduled_for))
+      .sort((a, b) => a - b);
+    const dbFurthestMs = dbFutureFb.length ? dbFutureFb[dbFutureFb.length - 1] : 0;
+    const dbRunwayDays = dbFurthestMs ? Math.round(((dbFurthestMs - Date.now()) / 86400000) * 10) / 10 : 0;
+
+    const effectiveScheduledCount = fb.error ? dbFutureFb.length : Number(fb.scheduledCount || 0);
+    const effectiveFurthestWib = fb.error ? (dbFurthestMs ? formatWib(dbFurthestMs) : 'Token FB perlu diperbarui') : (fb.furthestWib || 'Belum ada');
+    const runwayDays = fb.error ? dbRunwayDays : Number(fb.runwayDays || 0);
+    // Never auto-queue a 7-day generation batch when FB Graph API is merely reporting an auth error!
+    const lowStock = !fb.error && runwayDays < MIN_RUNWAY_DAYS;
     const stockCapped = runwayDays >= MAX_STOCK_DAYS;
 
     // 3. Auto-Queue Stock Replenishment (Min 3 days / Max 14 days policy) — executes the moment laptop boots!
@@ -107,9 +118,9 @@ export async function GET(request) {
       policy: { min_days: MIN_RUNWAY_DAYS, max_days: MAX_STOCK_DAYS },
       laptop_online: laptopOnline,
       laptop_last_seen_wib: lastSeenMs ? formatWib(lastSeenMs) : 'Belum tercatat',
-      fb_scheduled_count: fb.scheduledCount || 0,
+      fb_scheduled_count: effectiveScheduledCount,
       fb_runway_days: runwayDays,
-      fb_furthest_wib: fb.furthestWib || '-',
+      fb_furthest_wib: effectiveFurthestWib,
       low_stock: lowStock,
       stock_capped: stockCapped,
       auto_queued_days: autoQueuedDays,
@@ -165,7 +176,7 @@ export async function GET(request) {
     } catch {
       report = {
         subject: `[EvaloraHub AI Watchdog · ${statusTag}] Stok FB ${runwayDays} hari · ${issues.length} catatan`,
-        html_body: `<div style="font-family:sans-serif;background:#F6F1E7;padding:20px;color:#0D0D0D"><div style="background:#FFFDF9;border-radius:16px;padding:20px;max-width:600px;margin:auto;border:1px solid #E8DFD1"><h2>EvaloraHub AI Watchdog (${telemetry.checked_at_wib})</h2><p><b>Jadwal FB Page:</b> ${fb.scheduledCount || 0} post (aman ${runwayDays} hari; target min ${MIN_RUNWAY_DAYS} / maks ${MAX_STOCK_DAYS} hari)</p><p><b>Antrean:</b> Approval 1: ${conceptPending.length} · Approval 2: ${stage2Pending.length} · Studio Ready: ${(studioRes.data || []).length}</p><p><b>Laptop:</b> ${laptopOnline ? 'ONLINE' : 'OFFLINE'} (terakhir: ${telemetry.laptop_last_seen_wib})</p><p><b>Catatan/Gangguan:</b> ${issues.length ? issues.join(' | ') : 'Tidak ada gangguan (0 error).'}</p><p><a href="${telemetry.dashboardUrl}" style="display:inline-block;padding:10px 16px;background:#0D0D0D;color:#FFFDF9;border-radius:10px;text-decoration:none;font-weight:700">Buka EvaloraStudio Admin</a></p></div></div>`,
+        html_body: `<div style="font-family:sans-serif;background:#F6F1E7;padding:20px;color:#0D0D0D"><div style="background:#FFFDF9;border-radius:16px;padding:20px;max-width:600px;margin:auto;border:1px solid #E8DFD1"><h2>EvaloraHub AI Watchdog (${telemetry.checked_at_wib})</h2><p><b>Jadwal FB Page:</b> ${effectiveScheduledCount} post (aman ${runwayDays} hari; target min ${MIN_RUNWAY_DAYS} / maks ${MAX_STOCK_DAYS} hari)</p><p><b>Antrean:</b> Approval 1: ${conceptPending.length} · Approval 2: ${stage2Pending.length} · Studio Ready: ${(studioRes.data || []).length}</p><p><b>Laptop:</b> ${laptopOnline ? 'ONLINE' : 'OFFLINE'} (terakhir: ${telemetry.laptop_last_seen_wib})</p><p><b>Catatan/Gangguan:</b> ${issues.length ? issues.join(' | ') : 'Tidak ada gangguan (0 error).'}</p><p><a href="${telemetry.dashboardUrl}" style="display:inline-block;padding:10px 16px;background:#0D0D0D;color:#FFFDF9;border-radius:10px;text-decoration:none;font-weight:700">Buka EvaloraStudio Admin</a></p></div></div>`,
       };
     }
 
