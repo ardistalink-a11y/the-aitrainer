@@ -552,6 +552,8 @@ export default function AdminClient() {
   const studioPacks = data?.studioPacks || [];
   const readyStudioPacks = studioPacks.filter((p) => p.status === 'ready');
   const laptopOnline = Boolean(data?.laptop?.online);
+  const fbPaused = Boolean(data?.pausedPlatforms?.fb || data?.fb?.paused);
+  const tiktokPaused = Boolean(data?.pausedPlatforms?.tiktok);
   const fbRunway = data?.stats?.fbRunwayDays || 0;
   const alerts = data?.alerts || [];
   const errorAlertCount = alerts.filter((a) => a.level === 'error').length;
@@ -670,8 +672,8 @@ export default function AdminClient() {
                   { id: 'approval1', icon: '💡', label: 'Approval 1', count: approval1Badge, badgeBg: C.black, badgeCol: '#FFFDF9' },
                   { id: 'approval2', icon: '✅', label: 'Approval 2', count: approval2Badge, badgeBg: C.terracotta, badgeCol: '#FFFDF9' },
                   { id: 'studio', icon: '🎬', label: 'Studio Ready', count: readyStudioPacks.length, badgeBg: C.forest, badgeCol: '#FFFDF9' },
-                  { id: 'schedule_fb', icon: '🗓️', label: 'Schedule FB', count: data?.fb?.scheduledCount || 0, badgeBg: C.paper, badgeCol: C.muted },
-                  { id: 'report_fb', icon: '📊', label: 'Report FB Page', count: 0 },
+                  { id: 'schedule_fb', icon: '🗓️', label: fbPaused ? 'Schedule FB ⏸️' : 'Schedule FB', count: fbPaused ? 0 : (data?.fb?.scheduledCount || 0), badgeBg: C.paper, badgeCol: C.muted },
+                  { id: 'report_fb', icon: '📊', label: fbPaused ? 'Report FB Page ⏸️' : 'Report FB Page', count: 0 },
                 ].map((item) => {
                   const active = tab === item.id;
                   return (
@@ -1099,20 +1101,26 @@ export default function AdminClient() {
                   <button
                     style={S.btn('primary')}
                     disabled={busyKey === 'generate_concepts'}
-                    onClick={() => queueCommand('generate_concepts', `Ajukan Stok ${batchDays} Hari (${batchDays * 4} FB + Sosmed + Artikel)`, { scope: 'all', days: batchDays })}
+                    onClick={() => queueCommand('generate_concepts', fbPaused ? `Ajukan Stok ${batchDays} Hari (Artikel & Platform Aktif)` : `Ajukan Stok ${batchDays} Hari (${batchDays * 4} FB + Sosmed + Artikel)`, { scope: 'all', days: batchDays })}
                   >
-                    💡 Ajukan Stok {batchDays} Hari ({batchDays * 4} FB)
+                    {fbPaused ? `💡 Ajukan Konten Aktif (${batchDays} Hari)` : `💡 Ajukan Stok ${batchDays} Hari (${batchDays * 4} FB)`}
                   </button>
                 </div>
               </div>
+
+              {(fbPaused || tiktokPaused) && (
+                <div style={{ marginBottom: 14, padding: '10px 14px', borderRadius: 12, background: C.amberSoft, border: `1px solid ${C.sandStrong}`, color: C.amberText, fontSize: 12.5, fontWeight: 600 }}>
+                  ⏸️ Mode Jeda Aktif: {[fbPaused && 'Facebook (Page & Personal)', tiktokPaused && 'TikTok'].filter(Boolean).join(' & ')} sedang dijeda sementara di Studio (akses FB di n8n sudah dihapus). Artikel Website, Reddit & Threads tetap aktif.
+                </div>
+              )}
 
               {/* Separate Platform Sub-Tabs */}
               <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 18, paddingBottom: 14, borderBottom: `1px solid ${C.sand}` }}>
                 {[
                   { id: 'web_article', label: '📝 Artikel Web' },
-                  { id: 'fb_page', label: '📘 FB Page' },
-                  { id: 'tiktok', label: '🎵 TikTok 10k' },
-                  { id: 'fb_personal', label: '👤 FB Personal' },
+                  { id: 'fb_page', label: fbPaused ? '📘 FB Page ⏸️' : '📘 FB Page' },
+                  { id: 'tiktok', label: tiktokPaused ? '🎵 TikTok 10k ⏸️' : '🎵 TikTok 10k' },
+                  { id: 'fb_personal', label: fbPaused ? '👤 FB Personal ⏸️' : '👤 FB Personal' },
                   { id: 'reddit', label: '🟠 Reddit' },
                   { id: 'threads', label: '🧵 Threads' },
                 ].map((pt) => {
@@ -1588,8 +1596,8 @@ export default function AdminClient() {
                 <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
                   {[
                     { id: 'ALL', label: `Semua (${studioPacks.length})` },
-                    { id: 'tiktok', label: '🎵 TikTok' },
-                    { id: 'fb_personal', label: '👤 FB Pro' },
+                    { id: 'tiktok', label: tiktokPaused ? '🎵 TikTok ⏸️' : '🎵 TikTok' },
+                    { id: 'fb_personal', label: fbPaused ? '👤 FB Pro ⏸️' : '👤 FB Pro' },
                     { id: 'reddit', label: '🟠 Reddit' },
                     { id: 'threads', label: '🧵 Threads' },
                   ].map((f) => (
@@ -1879,12 +1887,17 @@ export default function AdminClient() {
             <div style={S.card}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12, flexWrap: 'wrap', gap: 8 }}>
                 <h2 style={{ fontFamily: FONT_SERIF, fontSize: 28, fontWeight: 400, margin: 0, color: C.ink }}>
-                  Schedule FB Page ({data?.fb?.scheduledCount || 0})
+                  Schedule FB Page {fbPaused ? '(Dijeda ⏸️)' : `(${data?.fb?.scheduledCount || 0})`}
                 </h2>
-                <span style={S.pill(fbRunway > 0 ? C.forestSoft : C.amberSoft, fbRunway > 0 ? C.forestDark : C.amberText)}>
-                  {fbRunway > 0 ? `Aman sampai ${data?.fb?.furthestWib}` : 'Kosong (Mode Draft)'}
+                <span style={S.pill(fbPaused ? C.amberSoft : (fbRunway > 0 ? C.forestSoft : C.amberSoft), fbPaused ? C.amberText : (fbRunway > 0 ? C.forestDark : C.amberText))}>
+                  {fbPaused ? '⏸️ Dijeda Sementara' : (fbRunway > 0 ? `Aman sampai ${data?.fb?.furthestWib}` : 'Kosong (Mode Draft)')}
                 </span>
               </div>
+              {fbPaused && (
+                <div style={{ ...S.softCard, marginBottom: 12, background: C.amberSoft, color: C.amberText, fontSize: 13 }}>
+                  ⏸️ Otomasi Facebook sedang dijeda di Studio & akses FB di n8n sudah dihapus. Tidak ada panggilan ke Facebook Graph API sampai diaktifkan lagi.
+                </div>
+              )}
               {data?.fb?.error && <div style={{ color: C.danger, fontSize: 12.5, marginBottom: 8 }}>FB API: {data.fb.error}</div>}
               {(data?.fb?.scheduled || []).length === 0 ? (
                 <div style={{ color: C.muted, fontSize: 13.5 }}>Belum ada post terjadwal di Facebook Page.</div>
@@ -1908,13 +1921,19 @@ export default function AdminClient() {
             <div style={S.card}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14, flexWrap: 'wrap', gap: 8 }}>
                 <h2 style={{ fontFamily: FONT_SERIF, fontSize: 28, fontWeight: 400, margin: 0, color: C.ink }}>
-                  Report FB Page ({data?.fb?.pageName || 'Evalora'})
+                  Report FB Page ({data?.fb?.pageName || 'Evalora'}) {fbPaused ? '⏸️' : ''}
                 </h2>
-                {data?.fb?.followersCount > 0 && (
+                {fbPaused ? (
+                  <span style={S.pill(C.amberSoft, C.amberText)}>⏸️ Dijeda Sementara</span>
+                ) : data?.fb?.followersCount > 0 && (
                   <span style={S.pill(C.forestSoft, C.forestDark, C.forestBorder)}>👥 {data.fb.followersCount} Followers</span>
                 )}
               </div>
-              {(data?.fb?.recentPosts || []).length === 0 ? (
+              {fbPaused ? (
+                <div style={{ ...S.softCard, background: C.amberSoft, color: C.amberText, fontSize: 13.5 }}>
+                  ⏸️ Penarikan data & laporan Facebook Page sedang dijeda sesuai permintaan.
+                </div>
+              ) : (data?.fb?.recentPosts || []).length === 0 ? (
                 <div style={{ color: C.muted, fontSize: 13.5 }}>Belum ada postingan terbaca.</div>
               ) : (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 9 }}>

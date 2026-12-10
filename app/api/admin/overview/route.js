@@ -16,6 +16,11 @@ export async function GET() {
 
   try {
     const sb = getSupabaseAdmin();
+    const { data: pauseRow } = await sb.from('admin_heartbeat').select('meta').eq('id', 'fb_automation_state').maybeSingle();
+    const pauseMeta = pauseRow?.meta || {};
+    const pp = pauseMeta.paused_platforms || {};
+    const fbPaused = Boolean(pauseMeta.paused || pp.fb || pp.fb_page || pp.fb_personal);
+    const tiktokPaused = Boolean(pauseMeta.tiktok_paused || pp.tiktok);
 
     const [
       fb,
@@ -29,7 +34,9 @@ export async function GET() {
       chatRes,
       alertsRes,
     ] = await Promise.all([
-      getFacebookTelemetry(),
+      fbPaused
+        ? Promise.resolve({ configured: true, paused: true, pageName: 'Evalora', scheduledCount: 0, runwayDays: 0, earliestWib: 'Dijeda sementara', furthestWib: 'Dijeda sementara', scheduled: [], recentPosts: [], error: null })
+        : getFacebookTelemetry(),
       getBreakingNews24h(),
       sb.from('projects').select('id', { count: 'exact', head: true }).eq('status', 'open'),
       sb.from('projects').select('id', { count: 'exact', head: true }).eq('is_referral', true),
@@ -54,7 +61,7 @@ export async function GET() {
 
     // Live synthesized health alerts + persisted DB alerts (so NOTHING fails silently!)
     const liveAlerts = [];
-    if (fb.error) {
+    if (!fbPaused && fb.error) {
       liveAlerts.push({
         id: 'live-fb-error',
         level: 'error',
@@ -77,7 +84,7 @@ export async function GET() {
         ephemeral: true,
       });
     }
-    const failedFirstComments = approvals.filter(
+    const failedFirstComments = fbPaused ? [] : approvals.filter(
       (a) => a.platform === 'fb_page' && a.status === 'executed' && a.first_comment_posted === false && a.scheduled_for && Date.parse(a.scheduled_for) < Date.now() - 20 * 60 * 1000
     );
     if (failedFirstComments.length > 0) {
@@ -114,6 +121,7 @@ export async function GET() {
           alertCount: allAlerts.length,
         },
         fb,
+        pausedPlatforms: { fb: fbPaused, tiktok: tiktokPaused },
         approvals,
         studioPacks,
         commands,
