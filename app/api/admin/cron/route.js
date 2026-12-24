@@ -39,7 +39,8 @@ export async function GET(request) {
     const { data: fbPauseRow } = await sb.from('admin_heartbeat').select('meta').eq('id', 'fb_automation_state').maybeSingle();
     const pauseMeta = fbPauseRow?.meta || {};
     const pp = pauseMeta.paused_platforms || {};
-    const fbPaused = Boolean(pauseMeta.paused || pp.fb || pp.fb_page || pp.fb_personal);
+    const fbPaused = Boolean(pauseMeta.paused || pp.fb || pp.fb_page);
+    const fbPersonalPaused = Boolean(pauseMeta.fb_personal_paused || pp.fb_personal);
     const tiktokPaused = Boolean(pauseMeta.tiktok_paused || pp.tiktok);
 
     // 1. Always post any due Facebook Opsi B Referral First Comments (24/7 Cloud!) unless paused
@@ -130,7 +131,7 @@ export async function GET(request) {
       fb_scheduled_count: effectiveScheduledCount,
       fb_runway_days: runwayDays,
       fb_furthest_wib: effectiveFurthestWib,
-      paused_platforms: { fb: fbPaused, tiktok: tiktokPaused },
+      paused_platforms: { fb: fbPaused, fb_page: fbPaused, fb_personal: fbPersonalPaused, tiktok: tiktokPaused },
       low_stock: lowStock,
       stock_capped: stockCapped,
       auto_queued_days: autoQueuedDays,

@@ -19,7 +19,8 @@ export async function GET() {
     const { data: pauseRow } = await sb.from('admin_heartbeat').select('meta').eq('id', 'fb_automation_state').maybeSingle();
     const pauseMeta = pauseRow?.meta || {};
     const pp = pauseMeta.paused_platforms || {};
-    const fbPaused = Boolean(pauseMeta.paused || pp.fb || pp.fb_page || pp.fb_personal);
+    const fbPaused = Boolean(pauseMeta.paused || pp.fb || pp.fb_page);
+    const fbPersonalPaused = Boolean(pauseMeta.fb_personal_paused || pp.fb_personal);
     const tiktokPaused = Boolean(pauseMeta.tiktok_paused || pp.tiktok);
 
     const [
@@ -121,7 +122,7 @@ export async function GET() {
           alertCount: allAlerts.length,
         },
         fb,
-        pausedPlatforms: { fb: fbPaused, tiktok: tiktokPaused },
+        pausedPlatforms: { fb: fbPaused, fb_page: fbPaused, fb_personal: fbPersonalPaused, tiktok: tiktokPaused },
         approvals,
         studioPacks,
         commands,
