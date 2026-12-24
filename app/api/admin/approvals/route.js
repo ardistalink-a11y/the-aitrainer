@@ -133,9 +133,10 @@ export async function POST(request) {
     // STAGE 1 -> STAGE 2: Approve concept so ONLY approved concepts spend render/TTS tokens!
     if (action === 'approve_concept') {
       const finalCaption = typeof caption === 'string' && caption.trim() ? caption.trim() : (item.caption || '');
-      const isTextOnly = item.media_format === 'TEXT_ONLY' || ['fb_personal', 'reddit', 'threads'].includes(item.platform);
+      const isTextOnly = item.media_format === 'TEXT_ONLY' || ['fb_personal'].includes(item.platform);
+      const isDriveTxtPlatform = ['threads', 'reddit'].includes(item.platform);
 
-      if (isTextOnly) {
+      if (isTextOnly && !isDriveTxtPlatform) {
         const studioTitle =
           (['reddit', 'threads'].includes(item.platform) && item.concept_outline?.final_title_en)
             ? item.concept_outline.final_title_en
