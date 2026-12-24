@@ -1355,7 +1355,7 @@ export default function AdminClient() {
                 <div>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                     <span style={S.pill(C.forestSoft, C.forestDark, C.forestBorder)}>TAHAP 2</span>
-                    <span style={{ fontSize: 12, fontWeight: 700, color: C.muted }}>Final 1-per-1 · Maks 4 Post FB/Hari</span>
+                    <span style={{ fontSize: 12, fontWeight: 700, color: C.muted }}>Final 1-per-1 · Maks 5 Post FB/Hari</span>
                   </div>
                   <h2 style={{ fontFamily: FONT_SERIF, fontSize: 30, fontWeight: 400, margin: '6px 0 4px', color: C.ink }}>
                     Visual Final Siap Jadwal ({pendingApprovals.length})
