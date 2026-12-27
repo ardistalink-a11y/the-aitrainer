@@ -99,11 +99,19 @@ export async function GET(request) {
     const lowStock = !fbPaused && !fb.error && runwayDays < MIN_RUNWAY_DAYS;
     const stockCapped = runwayDays >= MAX_STOCK_DAYS;
 
-    // 3. Auto-Queue Stock Replenishment (Min 3 days / Max 14 days policy) — executes the moment laptop boots!
+    // 3. Auto-Queue Stock Replenishment (Anti-Flood Hard Guard: max 3 days, 12h cooldown, zero pending/rendering)
     let autoQueuedDays = 0;
     const hasGenCmd = activeCmds.some((c) => c.command === 'generate_concepts');
-    if (lowStock && !stockCapped && !hasGenCmd && conceptPending.length === 0 && stage2Pending.length === 0) {
-      const targetAddDays = Math.min(7, Math.max(3, MAX_STOCK_DAYS - Math.floor(runwayDays)));
+    const twelveHoursAgoIso = new Date(Date.now() - 12 * 3600 * 1000).toISOString();
+    const { data: recentGenCmds } = await sb
+      .from('admin_commands')
+      .select('id')
+      .eq('command', 'generate_concepts')
+      .gte('created_at', twelveHoursAgoIso)
+      .limit(1);
+    const recentlyQueued = (recentGenCmds || []).length > 0;
+    if (lowStock && !stockCapped && !hasGenCmd && !recentlyQueued && conceptPending.length === 0 && stage2Pending.length === 0 && renderingItems.length === 0) {
+      const targetAddDays = 3;
       const { error: qErr } = await sb.from('admin_commands').insert({
         command: 'generate_concepts',
         payload: { days: targetAddDays, scope: 'all', source: 'cloud_watchdog' },
